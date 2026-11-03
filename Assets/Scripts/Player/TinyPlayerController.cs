@@ -39,6 +39,11 @@ namespace HouseCreators
         // Включается радиальным инвентарём: мышь выбирает сектор, камера не вращается
         [HideInInspector] public bool lookLocked;
 
+        [Header("Полёт (админ, F3)")]
+        public float flySpeed = 15f;
+        public float flyFastSpeed = 45f;
+        public bool Flying { get; private set; }
+
         public PlayerState State { get; private set; }
         public bool IsMoving { get; private set; }
 
@@ -88,6 +93,12 @@ namespace HouseCreators
                 (GameInput.Held(GameAction.Right) ? 1f : 0f) - (GameInput.Held(GameAction.Left) ? 1f : 0f),
                 (GameInput.Held(GameAction.Forward) ? 1f : 0f) - (GameInput.Held(GameAction.Back) ? 1f : 0f));
 
+            if (Flying)
+            {
+                Fly(input);
+                return;
+            }
+
             bool wantsCrouch = GameInput.Held(GameAction.Crouch);
             bool crouching = UpdateCrouch(wantsCrouch);
             // Бег тратит выносливость; без сил — только шаг, пока запас не восстановится
@@ -133,6 +144,30 @@ namespace HouseCreators
 
             UpdateCamera();
             if (transform.position.y < killY) Respawn();
+        }
+
+        // Полёт сквозь стены для проверки уровня: летим туда, куда смотрит камера; прыжок — вверх, присед — вниз,
+        // бег — быстрее. Коллайдер игрока выключен, гравитации нет. Выключили — игрок просто падает с этого места.
+        public void SetFlying(bool on)
+        {
+            if (Flying == on || movementLocked) return;
+            Flying = on;
+            controller.enabled = !on;
+            velocity = Vector3.zero;
+            airTime = 0f;
+        }
+
+        void Fly(Vector2 input)
+        {
+            var look = cameraPivot != null ? cameraPivot : transform;
+            float vertical = (GameInput.Held(GameAction.Jump) ? 1f : 0f) - (GameInput.Held(GameAction.Crouch) ? 1f : 0f);
+            Vector3 dir = look.forward * input.y + look.right * input.x + Vector3.up * vertical;
+            if (dir.sqrMagnitude > 1f) dir.Normalize();
+            float speed = GameInput.Held(GameAction.Run) ? flyFastSpeed : flySpeed;
+            transform.position += dir * speed * Time.deltaTime;
+            IsMoving = false;               // в полёте шаги не звучат
+            State = PlayerState.Jumping;
+            UpdateCamera();
         }
 
         void UpdateCamera()

@@ -1171,6 +1171,7 @@ namespace HouseCreators.EditorTools
             player.AddComponent<RadialInventoryMenu>();
             player.AddComponent<TaskJournal>().paper = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Sprites/paper_grid.png");
             player.AddComponent<CraftingMenu>();
+            player.AddComponent<AdminCheats>();
             player.AddComponent<PlayerInteractor>().viewCamera = camera;
         }
 
