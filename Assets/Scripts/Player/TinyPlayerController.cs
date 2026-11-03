@@ -35,6 +35,8 @@ namespace HouseCreators
 
         // Включается капсулой на время увеличения: ходить нельзя, осматриваться мышью можно
         [HideInInspector] public bool movementLocked;
+        // Включается радиальным инвентарём: мышь выбирает сектор, камера не вращается
+        [HideInInspector] public bool lookLocked;
 
         public PlayerState State { get; private set; }
 
@@ -61,7 +63,7 @@ namespace HouseCreators
             if (keyboard.escapeKey.wasPressedThisFrame) LockCursor(false);
             if (mouse != null && mouse.leftButton.wasPressedThisFrame) LockCursor(true);
 
-            if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
+            if (mouse != null && Cursor.lockState == CursorLockMode.Locked && !lookLocked)
             {
                 Vector2 look = mouse.delta.ReadValue() * mouseSensitivity;
                 transform.Rotate(0f, look.x, 0f);

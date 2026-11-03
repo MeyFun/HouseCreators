@@ -44,12 +44,14 @@ namespace HouseCreators.EditorTools
             { "Fill_East", "Podsvetka" },
             { "Attic_Hatch", "Light_Cherdak_Lyuk" },
             { "Attic_Lamp", "Light_Cherdak_Lamp" },
+            { "Lamp_Inside", "Light_Vnutri_lampy" },
             { "Tunnel_FallenBook_Pages", "Stranicy" },
             { "PowerLever", "Rychag_pitaniya" },
             { "LeverPivot", "Os_rychaga" },
             { "LaunchZone", "Zona_zapuska" },
             { "BigButton", "Knopka_rezhima" },
             { "BigButton_Base", "Knopka_rezhima_Osnovanie" },
+            { "Battery_Bay", "Otsek_batareek" },
         };
 
         // Только сложные слова; всё, чего здесь нет, остаётся по-английски
@@ -76,7 +78,8 @@ namespace HouseCreators.EditorTools
             { "FallenBook", "Upavshaya_kniga" }, { "Stack", "Stopka" }, { "Leaf", "Polotno" }, { "Jamb", "Kosyak" },
             { "Lintel", "Nalichnik" }, { "Wardrobe", "Shkaf" }, { "Suitcase", "Chemodan" }, { "Strap", "Remen" },
             { "HatBox", "Shlyapnaya_korobka" }, { "HatchCover", "Kryshka_lyuka" }, { "CapsuleGlow", "Svechenie_kapsuly" },
-            { "CameraPivot", "Opora_kamery" },
+            { "CameraPivot", "Opora_kamery" }, { "Hand", "Ruka" },
+            { "Battery", "Batareyka" }, { "Batteries", "Batareyki" }, { "Groove", "Paz" }, { "Slot", "Gnezdo" },
         };
 
         [MenuItem("Tools/HouseCreators/Workshop: Rename To Russian")]

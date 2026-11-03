@@ -40,6 +40,10 @@ namespace HouseCreators.EditorTools
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         static System.Random rnd;
         static CapsuleMachine machine;   // создаётся в Capsule(), к нему подключаются кнопка и рычаг пульта
+        // Внутренность светильника — на своём Rendering Layer («Light Layer 1»): свет комнаты сквозь стеклянный пол
+        // её не засвечивает. Обычный cullingMask у ламп не подходит — в Forward+ он игнорируется.
+        const uint DefaultRenderingLayer = 1u << 0;
+        const uint LampRenderingLayer = 1u << 1;
 
         struct Node
         {
@@ -157,6 +161,7 @@ namespace HouseCreators.EditorTools
             Decor(Group(room, "Decor"));
             Capsule(Group(room, "ShrinkCapsule"));
             ControlConsole(Group(room, "CapsuleConsole"));
+            TempBatteries(Group(room, "Batteries"));
             FloorRoute(Group(room, "Route_1_Floor"));
             ChestOfDrawers(Group(room, "Route_2_Chest"));
             Desk(Group(room, "Route_3_Desk_Shelves"));
@@ -197,7 +202,11 @@ namespace HouseCreators.EditorTools
             // Потолок с люком и проёмом под светильник
             var ceiling = Group(p, "Ceiling");
             SlabWithHoles(ceiling, "Ceiling", new Rect(T, T, W - 2 * T, D - 2 * T), H, AtticFloor, "Ceiling", Hatch, LampHousing);
-            SlabWithHoles(ceiling, "LampDiffuser", LampHousing, H, AtticFloor, "LampGlow", LampHole);
+            // Пол корпуса светильника — матовое стекло; светятся только сами лампы-трубки внутри
+            SlabWithHoles(ceiling, "LampDiffuser", LampHousing, H, AtticFloor, "DiffuserGlass", LampHole);
+            // Стекло тоже на слое светильника: иначе его грани засвечивает лампа комнаты прямо под ним
+            foreach (var r in ceiling.GetComponentsInChildren<Renderer>())
+                if (r.sharedMaterial == mats["DiffuserGlass"]) r.renderingLayerMask = LampRenderingLayer;
             Box(ceiling, "Hatch_Frame_S", V(Hatch.xMin - 0.6f, H - 0.6f, Hatch.yMin - 0.6f), V(Hatch.xMax + 0.6f, H, Hatch.yMin), "Trim");
             Box(ceiling, "Hatch_Frame_E", V(Hatch.xMax, H - 0.6f, Hatch.yMin), V(Hatch.xMax + 0.6f, H, Hatch.yMax), "Trim");
             Box(ceiling, "Hatch_Frame_N", V(Hatch.xMin - 0.6f, H - 0.6f, Hatch.yMax), V(Hatch.xMax + 0.6f, H, Hatch.yMax + 0.6f), "Trim");
@@ -237,17 +246,20 @@ namespace HouseCreators.EditorTools
             var lamp = Group(p, "LampHousing");
             float x0 = LampHousing.xMin, x1 = LampHousing.xMax, z0 = LampHousing.yMin, z1 = LampHousing.yMax;
             float top = AtticFloor + CrawlGap;
-            Box(lamp, "Wall_W", V(x0, AtticFloor, z0), V(x0 + 0.5f, top + 0.5f, z1), "MetalLight");
-            Box(lamp, "Wall_E", V(x1 - 0.5f, AtticFloor, z0), V(x1, top + 0.5f, z1), "MetalLight");
-            Box(lamp, "Wall_S", V(x0, AtticFloor, z0), V(x1, top + 0.5f, z0 + 0.5f), "MetalLight");
-            Box(lamp, "Top", V(x0, top, z0), V(x1, top + 0.5f, z1), "MetalLight");
+            // Стенки изнутри матовые: блестящий металл отражал яркое небо окружения, и внутри всё было белым
+            Box(lamp, "Wall_W", V(x0, AtticFloor, z0), V(x0 + 0.5f, top + 0.5f, z1), "LampInner");
+            Box(lamp, "Wall_E", V(x1 - 0.5f, AtticFloor, z0), V(x1, top + 0.5f, z1), "LampInner");
+            Box(lamp, "Wall_S", V(x0, AtticFloor, z0), V(x1, top + 0.5f, z0 + 0.5f), "LampInner");
+            Box(lamp, "Top", V(x0, top, z0), V(x1, top + 0.5f, z1), "LampInner");
             Box(lamp, "Ballast", V(x0 + 2, top + 0.5f, 60), V(x1 - 2, top + 1.5f, 66), "MetalDark");
             foreach (var tx in new[] { x0 + 1.3f, x1 - 1.3f })
             {
-                var tube = Cyl(lamp, "Tube", V(0, 0, 0), 0.5f, z1 - z0 - 10, "TubeGlow");
+                // Лампа-трубка ~26 мм ×25 ≈ 0.65 м в диаметре, лежит на стеклянном рассеивателе
+                var tube = Cyl(lamp, "Tube", V(0, 0, 0), 0.33f, z1 - z0 - 10, "TubeGlow");
                 tube.transform.rotation = Quaternion.Euler(90, 0, 0);
-                tube.transform.position = V(tx, AtticFloor + 0.5f, (z0 + 8 + z1) * 0.5f);
+                tube.transform.position = V(tx, AtticFloor + 0.34f, (z0 + 8 + z1) * 0.5f);
             }
+            foreach (var r in lamp.GetComponentsInChildren<Renderer>()) r.renderingLayerMask = LampRenderingLayer;
         }
 
         static void Decor(Transform p)
@@ -368,6 +380,50 @@ namespace HouseCreators.EditorTools
             var button = Cyl(p, "BigButton", V(72, 34.4f, 21), 1.5f, 0.6f, "Button").AddComponent<ConsoleButton>();
             button.displayName = "Кнопка режима капсулы";
             button.machine = machine;
+
+            // Отсек питания на уступе 34 за кнопкой: 5 гнёзд, батарейки ложатся вдоль Z
+            var bay = Group(p, "Battery_Bay");
+            Box(bay, "Body", V(67.5f, 34, 26), V(74.5f, 35.2f, 29), "MachineDark");
+            var slots = new Transform[5];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                float x = 68.4f + i * 1.3f;
+                Box(bay, "Groove_" + i, V(x - 0.25f, 35.2f, 26.6f), V(x + 0.25f, 35.25f, 28.4f), "Glow");
+                slots[i] = Group(bay, "Slot_" + i);
+                slots[i].SetPositionAndRotation(V(x, 35.25f + BatteryRadius, 27.5f), Quaternion.Euler(90, 0, 0));
+            }
+            var bayControl = bay.gameObject.AddComponent<BatteryBay>();
+            bayControl.displayName = "Отсек питания";
+            bayControl.slots = slots;
+            machine.bay = bayControl;
+
+            // Первая батарейка — рядом с кнопкой
+            Battery(p, "Battery", V(74, 34 + BatteryRadius, 24.6f), V(0, 0, 90));
+        }
+
+        // Остальные 4 батарейки ВРЕМЕННО на полу у двери капсулы (для проверки отсека).
+        // Потом разнести по комнатам по плану из ЛР4.
+        static void TempBatteries(Transform p)
+        {
+            for (int i = 0; i < 4; i++)
+                Battery(p, "Battery_Temp_" + (i + 1), V(50, BatteryRadius, 31.5f + i * 1.5f), V(0, 0, 90));
+        }
+
+        // Батарейка AA в масштабе мира ×25: длина ~1.25, радиус 0.18. Модель вдоль локальной оси Y, центр — в середине.
+        const float BatteryRadius = 0.18f;
+
+        static GameObject Battery(Transform p, string name, Vector3 center, Vector3 euler)
+        {
+            var g = Group(p, name);
+            g.position = center;
+            Cyl(g, "Body", center - V(0, 0.575f, 0), BatteryRadius, 0.85f, "BatteryBody");
+            Cyl(g, "Top", center + V(0, 0.275f, 0), BatteryRadius, 0.3f, "BatteryCopper");
+            Cyl(g, "Plus", center + V(0, 0.575f, 0), 0.07f, 0.08f, "Metal");
+            g.rotation = Quaternion.Euler(euler);
+            var item = g.gameObject.AddComponent<Pickup>();
+            item.itemId = "battery";
+            item.displayName = "Батарейка";
+            return g.gameObject;
         }
 
         // ================= Маршрут 1: пол =================
@@ -425,19 +481,26 @@ namespace HouseCreators.EditorTools
             var desk = PrefabFit(p, Scifi + "Tables/Dark Oak/Drawer Table Long Dark Oak.prefab", 90f, V(124, 0, 10), V(W - T, 25.5f, 80), "Desk");
             // Столешница в паке — «стекло» с шумной текстурой: при ходьбе по ней рябит в глазах. Ставим матовое дерево.
             ReplaceMaterial(desk, "Table set Glass", "DeskWood");
-            // Техника из Next-gen Electronics Pack и лампа из House Interior
-            PrefabAt(p, Electronics + "monitor.prefab", 25f, -90f, 130, 23, 25f, "Monitor");
-            PrefabAt(p, Electronics + "keyboard.prefab", 25f, -90f, 135.5f, 23, 25f, "Keyboard");
-            PrefabAt(p, Electronics + "mouse.prefab", 25f, -90f, 135.5f, 33, 25f, "Mouse");
-            PrefabAt(p, Electronics + "pc.prefab", 25f, -90f, 130, 55, 0f, "PC");
-            PrefabAt(p, Nappin + "(Prb)DeskLight.prefab", 12.5f, -90f, 126.5f, 77, 25f, "DeskLight");
-            Cyl(p, "Mug", V(132, 25, 36), 1.8f, 4f, "Mug");
-            Box(p, "Pickup_Notebook", V(130, 25, 74), V(135, 25.6f, 78), "Pickup", trigger: true);
+            // Коллайдер-коробка стола ниже видимой столешницы — ходим и ставим предметы по самой модели
+            UseMeshColliders(desk);
+            float deskY = SurfaceY(128, 50, 30);
+            SetNodeY("Рабочий стол 25", deskY);
+            SetNodeY("Вдоль стола", deskY);
 
-            BookStack(p, "D1_Books_26.5", V(135.5f, 25, 65), 2, 6f, 6f);
-            BookStack(p, "D2_Books_28", V(135.5f, 25, 57), 4, 6f, 6f);
-            BookStack(p, "D3_Books_29.5", V(135.5f, 25, 49), 6, 6f, 6f);
-            BookStack(p, "D4_Books_31", V(135.5f, 25, 41), 8, 6f, 6f);
+            // Техника из Next-gen Electronics Pack и лампа из House Interior
+            PrefabAt(p, Electronics + "monitor.prefab", 25f, -90f, 130, 23, deskY, "Monitor");
+            PrefabAt(p, Electronics + "keyboard.prefab", 25f, -90f, 135.5f, 23, deskY, "Keyboard");
+            PrefabAt(p, Electronics + "mouse.prefab", 25f, -90f, 135.5f, 33, deskY, "Mouse");
+            PrefabAt(p, Electronics + "pc.prefab", 25f, -90f, 130, 55, 0f, "PC");
+            PrefabAt(p, Nappin + "(Prb)DeskLight.prefab", 12.5f, -90f, 126.5f, 77, deskY, "DeskLight");
+            Cyl(p, "Mug", V(132, deskY, 36), 1.8f, 4f, "Mug");
+            Box(p, "Pickup_Notebook", V(130, deskY, 74), V(135, deskY + 0.6f, 78), "Pickup", trigger: true);
+
+            // Стопки стоят на столешнице, верх — на прежних высотах маршрута (сверху тонкая книга добирает разницу)
+            BookStack(p, "D1_Books_26.5", V(135.5f, deskY, 65), 2, 6f, 6f, 26.5f);
+            BookStack(p, "D2_Books_28", V(135.5f, deskY, 57), 4, 6f, 6f, 28f);
+            BookStack(p, "D3_Books_29.5", V(135.5f, deskY, 49), 6, 6f, 6f, 29.5f);
+            BookStack(p, "D4_Books_31", V(135.5f, deskY, 41), 8, 6f, 6f, 31f);
 
             // Нижняя полка 32.5 (z 10–80) и верхняя 41.5 (z 82–122): каждая собрана из полок Shelf1 (House Interior) подряд,
             // чтобы короткий префаб не растягивать на всю длину
@@ -539,6 +602,11 @@ namespace HouseCreators.EditorTools
             PointLight(p, "CapsuleGlow", V(32, 30, 40), new Color(0.3f, 0.9f, 1f), 50f, 300f);
             PointLight(p, "Attic_Hatch", V(15, AtticFloor + 4, 115), new Color(1f, 0.85f, 0.6f), 60f, 150f);
             PointLight(p, "Attic_Lamp", V(71, AtticFloor + 4, 95), new Color(1f, 0.85f, 0.6f), 60f, 150f);
+
+            // Свет комнаты не попадает внутрь корпуса светильника; там свой мягкий свет от трубок
+            foreach (var l in p.GetComponentsInChildren<Light>()) l.GetUniversalAdditionalLightData().renderingLayers = DefaultRenderingLayer;
+            var inside = PointLight(p, "Lamp_Inside", V(71, AtticFloor + 0.9f, 60), new Color(1f, 0.98f, 0.95f), 30f, 2f);
+            inside.GetUniversalAdditionalLightData().renderingLayers = LampRenderingLayer;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.5f, 0.52f, 0.58f);
@@ -695,20 +763,27 @@ namespace HouseCreators.EditorTools
 
         // ================= Пропсы =================
 
-        static void BookStack(Transform p, string name, Vector3 baseCenter, int count, float sx, float sz)
+        // Стопка книг толщиной Book. topY > 0 — верх стопки должен быть ровно на этой высоте:
+        // недостающую разницу добирает тонкая книга сверху (книги бывают разной толщины).
+        static void BookStack(Transform p, string name, Vector3 baseCenter, int count, float sx, float sz, float topY = 0f)
         {
             var stack = Group(p, name);
             string[] colors = { "Book_Red", "Book_Blue", "Book_Green", "Book_Beige", "Book_Brown", "Book_Orange" };
-            for (int i = 0; i < count; i++)
+
+            void AddBook(int i, float y0, float thickness)
             {
                 float w = sx * Rand(0.92f, 1f), d = sz * Rand(0.94f, 1f);
-                var c = baseCenter + new Vector3(Rand(-0.2f, 0.2f), Book * (i + 0.5f), Rand(-0.2f, 0.2f));
-                var b = Box(stack, "Book_" + i, c - new Vector3(w, Book, d) * 0.5f, c + new Vector3(w, Book, d) * 0.5f, colors[rnd.Next(colors.Length)]);
+                var c = new Vector3(baseCenter.x + Rand(-0.2f, 0.2f), y0 + thickness * 0.5f, baseCenter.z + Rand(-0.2f, 0.2f));
+                var b = Box(stack, "Book_" + i, c - new Vector3(w, thickness, d) * 0.5f, c + new Vector3(w, thickness, d) * 0.5f, colors[rnd.Next(colors.Length)]);
                 b.transform.rotation = Quaternion.Euler(0, Rand(-4f, 4f), 0);
                 var pages = Box(b.transform, "Pages", Vector3.zero, Vector3.one, "Paper");
                 pages.transform.localPosition = new Vector3(0.02f, 0f, 0f);
                 pages.transform.localScale = new Vector3(0.97f, 0.8f, 1.002f);
             }
+
+            for (int i = 0; i < count; i++) AddBook(i, baseCenter.y + Book * i, Book);
+            float top = baseCenter.y + Book * count;
+            if (topY > top + 0.05f) AddBook(count, top, topY - top);
         }
 
         // Ряд стоящих книг вдоль X (корешками к комнате)
@@ -745,15 +820,35 @@ namespace HouseCreators.EditorTools
             Cyl(can, "Label", bottom + Vector3.up * h * 0.25f, r + 0.05f, h * 0.45f, labelMat);
         }
 
-        // Настенная полка у восточной стены из нескольких Shelf1 подряд; верх полки на высоте topY
+        // Настенная полка у восточной стены из нескольких Shelf1 подряд; доска полки на высоте topY.
+        // У модели над доской торчат крепления, а коллайдер-коробка закрывает их целиком — поэтому коллайдеры
+        // меняем на сетку модели и поднимаем ряд так, чтобы на topY была именно доска.
         static void ShelfRow(Transform p, string name, float topY, float z0, float z1, int pieces)
         {
             var row = Group(p, name);
             const float depth = 7.5f, thick = 3.9f;
             float len = (z1 - z0) / pieces;
             for (int i = 0; i < pieces; i++)
-                PrefabFit(row, Nappin + "(Prb)Shelf1.prefab", 180f,
+            {
+                var shelf = PrefabFit(row, Nappin + "(Prb)Shelf1.prefab", 180f,
                     V(W - T - depth, topY - thick, z0 + i * len), V(W - T, topY, z0 + (i + 1) * len), "Shelf_" + (i + 1));
+                UseMeshColliders(shelf);
+            }
+            float boardY = SurfaceY(W - T - depth * 0.4f, z0 + len * 0.25f, topY + 0.5f);
+            row.position += Vector3.up * (topY - boardY);
+        }
+
+        // Коллайдеры-коробки префаба заменяем на невыпуклые MeshCollider по его же сетке
+        static void UseMeshColliders(GameObject go)
+        {
+            foreach (var box in go.GetComponentsInChildren<BoxCollider>())
+            {
+                var mf = box.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                var target = box.gameObject;
+                Object.DestroyImmediate(box);
+                target.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            }
         }
 
         // Полый цилиндр (труба) с вырезом: внешняя и внутренняя стенки, торцы сверху/снизу и по краям выреза.
@@ -1001,6 +1096,13 @@ namespace HouseCreators.EditorTools
             cam.AddComponent<AudioListener>();
             if (cam.GetComponent<UniversalAdditionalCameraData>() == null) cam.AddComponent<UniversalAdditionalCameraData>();
             player.AddComponent<TinyPlayerController>().cameraPivot = pivot;
+
+            // Точка «в руках»: справа снизу перед камерой
+            var hand = new GameObject("Hand").transform;
+            hand.SetParent(cam.transform, false);
+            hand.localPosition = new Vector3(0.35f, -0.3f, 0.7f);
+            player.AddComponent<PlayerInventory>().handAnchor = hand;
+            player.AddComponent<RadialInventoryMenu>();
             player.AddComponent<PlayerInteractor>().viewCamera = camera;
         }
 
@@ -1070,8 +1172,10 @@ namespace HouseCreators.EditorTools
             Mat("Button", new Color(0.9f, 0.1f, 0.08f), 0f, 0.7f, new Color(1f, 0.1f, 0.05f) * 1.5f);
             Mat("Interact", new Color(1f, 0.55f, 0.1f), 0.3f, 0.5f, new Color(1f, 0.5f, 0.1f) * 0.6f);
             Mat("Pickup", new Color(1f, 0.85f, 0.15f), 0f, 0.5f, new Color(1f, 0.8f, 0.1f) * 0.8f);
+            Mat("BatteryBody", new Color(0.1f, 0.1f, 0.11f), 0.4f, 0.6f);
+            Mat("BatteryCopper", new Color(0.85f, 0.5f, 0.2f), 0.9f, 0.65f, new Color(0.9f, 0.5f, 0.15f) * 0.4f);
             Mat("LampGlow", Color.white, 0f, 0.5f, new Color(1f, 0.95f, 0.85f) * 2.5f);
-            Mat("TubeGlow", Color.white, 0f, 0.5f, new Color(1f, 0.97f, 0.9f) * 3f);
+            Mat("TubeGlow", Color.white, 0f, 0.5f, new Color(1f, 0.97f, 0.9f) * 1.6f);
             Mat("Book_Red", new Color(0.65f, 0.15f, 0.12f));
             Mat("Book_Blue", new Color(0.15f, 0.28f, 0.55f));
             Mat("Book_Green", new Color(0.18f, 0.45f, 0.25f));
@@ -1079,6 +1183,10 @@ namespace HouseCreators.EditorTools
             Mat("Book_Brown", new Color(0.42f, 0.27f, 0.16f));
             Mat("Book_Orange", new Color(0.9f, 0.5f, 0.15f));
             Mat("CapsuleGlass", new Color(0.65f, 0.9f, 1f, 0.22f), 0.1f, 0.95f, transparent: true);
+            Mat("DiffuserGlass", new Color(0.92f, 0.95f, 1f, 0.35f), 0f, 0.85f, transparent: true);
+            // Только лицевые грани: изнутри светильника не видно нижней грани, которую засвечивает лампа комнаты
+            mats["DiffuserGlass"].SetFloat("_Cull", (float)CullMode.Back);
+            Mat("LampInner", new Color(0.55f, 0.56f, 0.58f), 0f, 0.15f);
             AssetDatabase.SaveAssets();
         }
 

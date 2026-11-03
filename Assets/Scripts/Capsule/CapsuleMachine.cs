@@ -6,10 +6,12 @@ namespace HouseCreators
     public enum CapsuleState { Shrink, GrowSelected, Powered, Running, Finished }
 
     // Капсула уменьшения/увеличения. Висит на зоне-триггере внутри колбы.
-    // Порядок: кнопка на пульте — режим увеличения (платформа красная) → рычаг — питание (горит излучатель сверху)
-    // → игрок заходит в капсулу → вырастает до нормального роста. Конец игры, для новой попытки — перезапуск.
+    // Порядок: кнопка на пульте — режим увеличения (платформа красная) → 5 батареек в отсеке → рычаг — питание
+    // (горит излучатель сверху) → игрок заходит в капсулу → вырастает до нормального роста.
+    // Конец игры, для новой попытки — перезапуск.
     public class CapsuleMachine : MonoBehaviour
     {
+        public BatteryBay bay;
         public Renderer platformGlow;
         public Renderer emitterGlow;
         public Color shrinkColor = new Color(0.2f, 0.8f, 1f);
@@ -26,6 +28,7 @@ namespace HouseCreators
         public bool IsGrowMode => State == CapsuleState.GrowSelected || State == CapsuleState.Powered;
         public bool IsPowered => State == CapsuleState.Powered;
         public bool IsBusy => State == CapsuleState.Running || State == CapsuleState.Finished;
+        public bool HasEnergy => bay == null || bay.IsFull;
 
         MaterialPropertyBlock block;
 
@@ -39,10 +42,10 @@ namespace HouseCreators
             ApplyLights();
         }
 
-        // Рычаг: питание включается только в режиме увеличения
+        // Рычаг: питание включается только в режиме увеличения и с полным отсеком батареек
         public void SetPower(bool on)
         {
-            if (on && State == CapsuleState.GrowSelected) State = CapsuleState.Powered;
+            if (on && State == CapsuleState.GrowSelected && HasEnergy) State = CapsuleState.Powered;
             else if (!on && State == CapsuleState.Powered) State = CapsuleState.GrowSelected;
             ApplyLights();
         }

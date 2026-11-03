@@ -12,6 +12,9 @@ namespace HouseCreators
         public float reach = 3f;
         public bool canInteract = true;
 
+        public PlayerInventory Inventory { get; private set; }
+
+        TinyPlayerController controller;
         GameObject panel;
         Text label;
         GameObject crosshair;
@@ -21,18 +24,23 @@ namespace HouseCreators
         void Awake()
         {
             if (viewCamera == null) viewCamera = GetComponentInChildren<Camera>();
+            Inventory = GetComponent<PlayerInventory>();
+            controller = GetComponent<TinyPlayerController>();
             BuildUI();
         }
 
         void Update()
         {
-            Interactable target = canInteract ? FindTarget() : null;
+            // Пока открыт радиальный инвентарь (камера заблокирована), прицел и подсказки не нужны
+            bool menuOpen = controller != null && controller.lookLocked;
+            Interactable target = canInteract && !menuOpen ? FindTarget() : null;
+            string action = target != null ? target.GetAction(this) : "";
 
             var keyboard = Keyboard.current;
-            if (target != null && target.ActionText.Length > 0 && keyboard != null && keyboard.eKey.wasPressedThisFrame)
+            if (action.Length > 0 && keyboard != null && keyboard.eKey.wasPressedThisFrame)
                 target.Interact(this);
 
-            crosshair.SetActive(canInteract);
+            crosshair.SetActive(canInteract && !menuOpen);
             if (Time.time < messageUntil) Show(message);
             else if (target != null) Show(PromptFor(target));
             else panel.SetActive(false);
@@ -53,9 +61,10 @@ namespace HouseCreators
             return hit.collider.GetComponentInParent<Interactable>();
         }
 
-        static string PromptFor(Interactable target)
+        string PromptFor(Interactable target)
         {
-            string second = target.ActionText.Length > 0 ? target.ActionText + "? [E]" : target.StatusText;
+            string action = target.GetAction(this);
+            string second = action.Length > 0 ? action + "? [E]" : target.GetStatus(this);
             return second.Length > 0 ? target.displayName + ".\n" + second : target.displayName;
         }
 

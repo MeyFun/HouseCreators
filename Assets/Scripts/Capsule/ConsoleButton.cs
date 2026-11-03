@@ -12,10 +12,10 @@ namespace HouseCreators
 
         bool pressing;
 
-        public override string ActionText =>
+        public override string GetAction(PlayerInteractor player) =>
             machine.IsBusy ? "" : machine.IsGrowMode ? "Вернуть режим уменьшения" : "Включить режим увеличения";
 
-        public override string StatusText => "Капсула уже работает";
+        public override string GetStatus(PlayerInteractor player) => "Капсула уже работает";
 
         public override void Interact(PlayerInteractor player)
         {

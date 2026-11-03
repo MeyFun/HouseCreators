@@ -3,7 +3,7 @@ using UnityEngine;
 namespace HouseCreators
 {
     // Рычаг питания на пульте. Наклон влево — выключено, вправо — включено.
-    // Включить можно только после того, как кнопкой выбран режим увеличения.
+    // Включить можно, только когда в отсеке все батарейки и кнопкой выбран режим увеличения.
     public class ConsoleLever : Interactable
     {
         public CapsuleMachine machine;
@@ -12,17 +12,18 @@ namespace HouseCreators
         public float onAngle = -25f;
         public float turnSpeed = 200f;   // градусов в секунду
 
-        public override string ActionText
+        public override string GetAction(PlayerInteractor player)
         {
-            get
-            {
-                if (machine.IsBusy || !machine.IsGrowMode) return "";
-                return machine.IsPowered ? "Выключить" : "Включить";
-            }
+            if (machine.IsBusy || !machine.HasEnergy || !machine.IsGrowMode) return "";
+            return machine.IsPowered ? "Выключить" : "Включить";
         }
 
-        public override string StatusText =>
-            machine.IsBusy ? "Капсула уже работает" : "Сначала включите режим увеличения кнопкой";
+        public override string GetStatus(PlayerInteractor player)
+        {
+            if (machine.IsBusy) return "Капсула уже работает";
+            if (!machine.HasEnergy) return "В машине нет энергии";
+            return "Сначала включите режим увеличения кнопкой";
+        }
 
         public override void Interact(PlayerInteractor player) => machine.SetPower(!machine.IsPowered);
 
