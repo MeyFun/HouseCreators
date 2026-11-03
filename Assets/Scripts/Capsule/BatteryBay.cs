@@ -20,7 +20,9 @@ namespace HouseCreators
             string count = $"Батареек: {Filled}/{slots.Length}";
             if (IsFull) return count + ". Энергии достаточно";
             bool hasBattery = player.Inventory != null && player.Inventory.Count(itemId) > 0;
-            return count + (hasBattery ? ". Возьмите батарейку в руки (зажмите Q)" : ". Найдите батарейки");
+            return count + (hasBattery
+                ? $". Возьмите батарейку в руки (зажмите {GameInput.KeyName(GameAction.Inventory)})"
+                : ". Найдите батарейки");
         }
 
         public override void Interact(PlayerInteractor player)

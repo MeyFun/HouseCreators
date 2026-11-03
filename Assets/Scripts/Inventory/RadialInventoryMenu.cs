@@ -4,8 +4,8 @@ using UnityEngine.UI;
 
 namespace HouseCreators
 {
-    // Радиальный инвентарь (ЛР2): зажать Q — открыть кольцо из 8 секторов, движением мыши выбрать сектор,
-    // отпустить Q — предмет из сектора оказывается в руках. Пустой сектор — убрать предмет из рук, центр — ничего не менять.
+    // Радиальный инвентарь (ЛР2): зажать клавишу инвентаря (по умолчанию Q) — открыть кольцо из 8 секторов,
+    // движением мыши выбрать сектор, отпустить — предмет из сектора оказывается в руках. Пустой сектор — убрать предмет из рук, центр — ничего не менять.
     // Пока меню открыто, камера не вращается: мышь двигает указатель выбора.
     public class RadialInventoryMenu : MonoBehaviour
     {
@@ -35,15 +35,13 @@ namespace HouseCreators
 
         void Update()
         {
-            var keyboard = Keyboard.current;
-            if (keyboard == null) return;
-            if (controller.movementLocked)
+            if (controller.movementLocked || GamePause.IsPaused)
             {
                 Close(false);
                 return;
             }
 
-            if (keyboard.qKey.wasPressedThisFrame) Open();
+            if (GameInput.Pressed(GameAction.Inventory)) Open();
             if (!open) return;
 
             var mouse = Mouse.current;
@@ -51,7 +49,7 @@ namespace HouseCreators
             selected = pointer.magnitude < deadZone ? -1 : SectorOf(pointer);
             Refresh();
 
-            if (keyboard.qKey.wasReleasedThisFrame) Close(true);
+            if (GameInput.Released(GameAction.Inventory)) Close(true);
         }
 
         void Open()
@@ -89,7 +87,7 @@ namespace HouseCreators
             highlight.gameObject.SetActive(selected >= 0);
             if (selected >= 0) highlight.localRotation = Quaternion.Euler(0f, 0f, SectorAngle * 0.5f - selected * SectorAngle);
 
-            if (selected < 0) centerLabel.text = "Наведите на предмет\nи отпустите Q";
+            if (selected < 0) centerLabel.text = "Наведите на предмет\nи отпустите " + GameInput.KeyName(GameAction.Inventory);
             else if (selected < stacks.Count) centerLabel.text = "Взять:\n" + stacks[selected].displayName;
             else centerLabel.text = "Пустые руки";
         }

@@ -21,6 +21,7 @@ namespace HouseCreators
         public IReadOnlyList<Stack> Stacks => stacks;
         public Pickup Held { get; private set; }
         public string HeldId => Held != null ? Held.itemId : null;
+        public int CollectedTotal { get; private set; }   // сколько предметов подобрано за игру (для достижения)
 
         public bool Add(Pickup item)
         {
@@ -33,6 +34,7 @@ namespace HouseCreators
             }
             stack.items.Add(item);
             Stow(item);
+            CollectedTotal++;
             return true;
         }
 

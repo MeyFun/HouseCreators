@@ -171,6 +171,7 @@ namespace HouseCreators.EditorTools
 
             BuildPlayer(Route[0].pos + Vector3.up * 0.05f, 135f);
             WorkshopNaming.Apply();
+            AddPauseMenu();   // после переименования: имена внутри префаба меню не трогаем
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             var scenes = EditorBuildSettings.scenes.ToList();
@@ -1094,8 +1095,11 @@ namespace HouseCreators.EditorTools
             camera.nearClipPlane = 0.05f;
             camera.fieldOfView = 70f;
             cam.AddComponent<AudioListener>();
-            if (cam.GetComponent<UniversalAdditionalCameraData>() == null) cam.AddComponent<UniversalAdditionalCameraData>();
+            var cameraData = cam.GetComponent<UniversalAdditionalCameraData>();
+            if (cameraData == null) cameraData = cam.AddComponent<UniversalAdditionalCameraData>();
+            cameraData.renderPostProcessing = true;   // яркость из настроек — через постобработку
             player.AddComponent<TinyPlayerController>().cameraPivot = pivot;
+            player.AddComponent<AchievementTracker>();
 
             // Точка «в руках»: справа снизу перед камерой
             var hand = new GameObject("Hand").transform;
@@ -1104,6 +1108,19 @@ namespace HouseCreators.EditorTools
             player.AddComponent<PlayerInventory>().handAnchor = hand;
             player.AddComponent<RadialInventoryMenu>();
             player.AddComponent<PlayerInteractor>().viewCamera = camera;
+        }
+
+        // Меню паузы — тот же префаб, что в главном меню (Tools/HouseCreators/Build Menus), в режиме InGame
+        static void AddPauseMenu()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/UI/GameMenus.prefab");
+            if (prefab == null)
+            {
+                Debug.LogWarning("[Workshop] Нет Assets/UI/GameMenus.prefab — сначала Tools/HouseCreators/Build Menus");
+                return;
+            }
+            var menus = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            menus.GetComponent<MenuController>().mode = MenuMode.InGame;
         }
 
         // ================= Материалы =================

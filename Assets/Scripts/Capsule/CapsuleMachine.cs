@@ -90,7 +90,7 @@ namespace HouseCreators
             State = CapsuleState.Finished;
             ApplyLights();
             if (interactor != null)
-                interactor.ShowMessage("Вы снова нормального роста!\nЧтобы начать заново, перезапустите игру", float.PositiveInfinity);
+                interactor.ShowMessage("Вы снова нормального роста!\nЧтобы начать заново, нажмите Esc и выйдите в меню", float.PositiveInfinity);
         }
 
         // Платформа: голубая в режиме уменьшения, красная в режиме увеличения. Излучатель ярко горит при питании.

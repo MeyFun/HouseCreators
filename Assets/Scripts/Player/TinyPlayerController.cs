@@ -7,7 +7,8 @@ namespace HouseCreators
     public enum PlayerState { Stand, Walk, Running, Jumping, Crouch }
 
     // Простой контроллер от первого лица для уменьшенного учёного.
-    // WASD — ходьба, Ctrl — бег, Space — прыжок, Shift — присед, Esc — освободить курсор.
+    // Клавиши берутся из GameInput (по умолчанию WASD, Ctrl — бег, Space — прыжок, Shift — присед).
+    // Esc открывает меню паузы (MenuController); пока пауза, контроллер ничего не делает.
     [RequireComponent(typeof(CharacterController))]
     public class TinyPlayerController : MonoBehaviour
     {
@@ -56,11 +57,9 @@ namespace HouseCreators
 
         void Update()
         {
-            var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null) return;
+            if (GamePause.IsPaused) return;
 
-            if (keyboard.escapeKey.wasPressedThisFrame) LockCursor(false);
             if (mouse != null && mouse.leftButton.wasPressedThisFrame) LockCursor(true);
 
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked && !lookLocked)
@@ -77,12 +76,12 @@ namespace HouseCreators
             }
 
             Vector2 input = new Vector2(
-                (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f),
-                (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f));
+                (GameInput.Held(GameAction.Right) ? 1f : 0f) - (GameInput.Held(GameAction.Left) ? 1f : 0f),
+                (GameInput.Held(GameAction.Forward) ? 1f : 0f) - (GameInput.Held(GameAction.Back) ? 1f : 0f));
 
-            bool wantsCrouch = keyboard.leftShiftKey.isPressed;
+            bool wantsCrouch = GameInput.Held(GameAction.Crouch);
             bool crouching = UpdateCrouch(wantsCrouch);
-            bool running = keyboard.leftCtrlKey.isPressed && !crouching;
+            bool running = GameInput.Held(GameAction.Run) && !crouching;
             bool grounded = controller.isGrounded;
 
             float speed = crouching ? crouchSpeed : running ? runSpeed : walkSpeed;
@@ -95,7 +94,7 @@ namespace HouseCreators
                 velocity.x = wish.x;
                 velocity.z = wish.z;
                 if (velocity.y < 0f) velocity.y = -2f;
-                if (keyboard.spaceKey.wasPressedThisFrame && !crouching)
+                if (GameInput.Pressed(GameAction.Jump) && !crouching)
                     velocity.y = Mathf.Sqrt(2f * jumpHeight * -gravity);
             }
             else

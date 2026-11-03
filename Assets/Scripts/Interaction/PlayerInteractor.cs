@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace HouseCreators
@@ -31,13 +30,20 @@ namespace HouseCreators
 
         void Update()
         {
+            // На паузе меню рисуется через камеру, а эта плашка — поверх всего: прячем её, чтобы не закрывала меню
+            if (GamePause.IsPaused)
+            {
+                panel.SetActive(false);
+                crosshair.SetActive(false);
+                return;
+            }
+
             // Пока открыт радиальный инвентарь (камера заблокирована), прицел и подсказки не нужны
-            bool menuOpen = controller != null && controller.lookLocked;
+            bool menuOpen = controller != null && controller.lookLocked || GamePause.IsPaused;
             Interactable target = canInteract && !menuOpen ? FindTarget() : null;
             string action = target != null ? target.GetAction(this) : "";
 
-            var keyboard = Keyboard.current;
-            if (action.Length > 0 && keyboard != null && keyboard.eKey.wasPressedThisFrame)
+            if (action.Length > 0 && GameInput.Pressed(GameAction.Interact))
                 target.Interact(this);
 
             crosshair.SetActive(canInteract && !menuOpen);
@@ -64,7 +70,7 @@ namespace HouseCreators
         string PromptFor(Interactable target)
         {
             string action = target.GetAction(this);
-            string second = action.Length > 0 ? action + "? [E]" : target.GetStatus(this);
+            string second = action.Length > 0 ? $"{action}? [{GameInput.KeyName(GameAction.Interact)}]" : target.GetStatus(this);
             return second.Length > 0 ? target.displayName + ".\n" + second : target.displayName;
         }
 
