@@ -8,10 +8,9 @@ using UnityEngine.UI;
 namespace HouseCreators
 {
     // Настройки графики и звука. Значения сохраняются в PlayerPrefs и применяются при каждом запуске сцены.
-    // Яркость — экспозиция глобального Volume (постобработка камеры), громкость — AudioListener.
+    // Яркость — экспозиция глобального Volume (постобработка камеры), громкость — GameAudio (общая, музыка, звуки).
     // Чтобы яркость меняла и само меню, холст меню рисуется через камеру (Screen Space - Camera), а не поверх неё.
     // Разрешение экрана меняется только в собранной игре: в редакторе размер окна Game задаёт сам редактор.
-    // «Музыка» и «Эффекты» пока только сохраняются: звуков в игре ещё нет.
     public class SettingsMenu : MonoBehaviour
     {
         public Dropdown resolution;
@@ -20,6 +19,7 @@ namespace HouseCreators
         public Slider music;
         public Slider effects;
         public Volume volume;
+        public AudioClip musicClip;          // фоновая музыка, играет и в меню, и в игре
         public float maxExposure = 1.5f;   // яркость 0 → −1.5, 50 → 0, 100 → +1.5
 
         List<Resolution> resolutions;
@@ -52,9 +52,10 @@ namespace HouseCreators
             resolution.SetValueWithoutNotify(currentIndex >= 0 ? currentIndex : resolutions.Count - 1);
 
             Init(brightness, "settings_brightness", 50f, SetBrightness);
-            Init(master, "settings_master", 100f, SetMaster);
-            Init(music, "settings_music", 80f, v => Save("settings_music", v));
-            Init(effects, "settings_effects", 80f, v => Save("settings_effects", v));
+            Init(master, "settings_master", 100f, GameAudio.SetMaster);
+            Init(music, "settings_music", 60f, GameAudio.SetMusic);
+            Init(effects, "settings_effects", 80f, GameAudio.SetSfx);
+            MusicPlayer.Play(musicClip);
             resolution.onValueChanged.AddListener(SetResolution);
         }
 
@@ -84,12 +85,6 @@ namespace HouseCreators
                 colorAdjustments.postExposure.value = (value - 50f) / 50f * maxExposure;
             }
             Save("settings_brightness", value);
-        }
-
-        void SetMaster(float value)
-        {
-            AudioListener.volume = value / 100f;
-            Save("settings_master", value);
         }
 
         static void Save(string key, float value)

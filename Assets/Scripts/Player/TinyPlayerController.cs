@@ -40,8 +40,15 @@ namespace HouseCreators
         [HideInInspector] public bool lookLocked;
 
         public PlayerState State { get; private set; }
+        public bool IsMoving { get; private set; }
+
+        // События для звуков: прыжок и приземление (параметр — скорость падения, м/с)
+        public event System.Action Jumped;
+        public event System.Action<float> Landed;
 
         CharacterController controller;
+        float airTime;
+        PlayerStamina stamina;
         Vector3 velocity;
         Vector3 spawnPosition;
         Quaternion spawnRotation;
@@ -50,6 +57,7 @@ namespace HouseCreators
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            stamina = GetComponent<PlayerStamina>();
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
             LockCursor(true);
@@ -81,7 +89,9 @@ namespace HouseCreators
 
             bool wantsCrouch = GameInput.Held(GameAction.Crouch);
             bool crouching = UpdateCrouch(wantsCrouch);
-            bool running = GameInput.Held(GameAction.Run) && !crouching;
+            // Бег тратит выносливость; без сил — только шаг, пока запас не восстановится
+            bool running = GameInput.Held(GameAction.Run) && !crouching && (stamina == null || stamina.CanRun);
+            if (running && input.sqrMagnitude > 0.01f && stamina != null) stamina.Drain(stamina.runDrain * Time.deltaTime);
             bool grounded = controller.isGrounded;
 
             float speed = crouching ? crouchSpeed : running ? runSpeed : walkSpeed;
@@ -91,11 +101,17 @@ namespace HouseCreators
 
             if (grounded)
             {
+                // Короткие отрывы на ступеньках не считаем падением
+                if (airTime > 0.15f) Landed?.Invoke(-velocity.y);
+                airTime = 0f;
                 velocity.x = wish.x;
                 velocity.z = wish.z;
                 if (velocity.y < 0f) velocity.y = -2f;
                 if (GameInput.Pressed(GameAction.Jump) && !crouching)
+                {
                     velocity.y = Mathf.Sqrt(2f * jumpHeight * -gravity);
+                    Jumped?.Invoke();
+                }
             }
             else
             {
@@ -106,6 +122,8 @@ namespace HouseCreators
 
             velocity.y += gravity * Time.deltaTime;
             controller.Move(velocity * Time.deltaTime);
+            if (!controller.isGrounded) airTime += Time.deltaTime;
+            IsMoving = input.sqrMagnitude > 0.01f;
 
             if (!controller.isGrounded) State = PlayerState.Jumping;
             else if (crouching) State = PlayerState.Crouch;

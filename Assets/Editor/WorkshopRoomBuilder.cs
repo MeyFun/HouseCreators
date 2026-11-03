@@ -570,7 +570,8 @@ namespace HouseCreators.EditorTools
         {
             // Дверь из House Interior (с коробкой) на северной стене; сверху свой наличник — узкий карниз 2 м
             var door = Group(p, "Door");
-            PrefabFit(door, Nappin + "(Prb)Door.prefab", -90f, V(56, 0, D - T - 5), V(88, 52.5f, D - T), "Door");
+            // Лицевая сторона рамки у модели одна — разворачиваем её в комнату (при −90° рамка была видна только из стены)
+            PrefabFit(door, Nappin + "(Prb)Door.prefab", 90f, V(56, 0, D - T - 5), V(88, 52.5f, D - T), "Door");
             Box(door, "Lintel_54.5", V(56, 52.5f, D - T - 2), V(88, 54.5f, D - T), "Trim");
 
             // Платяной шкаф из House Interior в северо-западном углу: корпус вписан в 1.5–52 × 98–123.5, верх 56.
@@ -1098,8 +1099,16 @@ namespace HouseCreators.EditorTools
             var cameraData = cam.GetComponent<UniversalAdditionalCameraData>();
             if (cameraData == null) cameraData = cam.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;   // яркость из настроек — через постобработку
+            player.AddComponent<PlayerStamina>();
             player.AddComponent<TinyPlayerController>().cameraPivot = pivot;
             player.AddComponent<AchievementTracker>();
+
+            // Звуки шагов, прыжка, приземления и отдышки (Assets/Audio, синтезированы скриптом)
+            var sounds = player.AddComponent<PlayerSounds>();
+            sounds.steps = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/step_{i}.wav")).ToArray();
+            sounds.jump = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/jump.wav");
+            sounds.land = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/land.wav");
+            sounds.breath = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/breath_loop.wav");
 
             // Точка «в руках»: справа снизу перед камерой
             var hand = new GameObject("Hand").transform;

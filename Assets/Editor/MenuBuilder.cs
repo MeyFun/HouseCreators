@@ -83,6 +83,7 @@ namespace HouseCreators.EditorTools
             volume.isGlobal = true;
             volume.sharedProfile = profile;
             settings.volume = volume;
+            settings.musicClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/music_loop.wav");
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule)).transform.SetParent(root.transform, false);
 
             var t = root.transform;
@@ -108,8 +109,7 @@ namespace HouseCreators.EditorTools
 
             // Настройки
             OnOpen(Btn(settingsScreen.transform, "btn_graphics.png", 0.5f, 0.60f), graphics);
-            // Звука в игре пока нет — кнопка неактивна (экран «Звук» собран и ждёт, когда появятся звуки)
-            Btn(settingsScreen.transform, "btn_sound.png", 0.5f, 0.48f).interactable = false;
+            OnOpen(Btn(settingsScreen.transform, "btn_sound.png", 0.5f, 0.48f), sound);
             OnOpen(Btn(settingsScreen.transform, "btn_controls.png", 0.5f, 0.36f), controls);
             On(Btn(settingsScreen.transform, "btn_back.png", 0.5f, 0.20f), controller.Back);
 
@@ -282,13 +282,42 @@ namespace HouseCreators.EditorTools
 
         // ================= Элементы =================
 
+        // Экран с фоном. Если для фона вырезаны шестерёнки (gears.json), берём фон без них
+        // и кладём шестерёнки сверху отдельными вращающимися картинками.
         static GameObject MakeScreen(Transform parent, string name, string background)
         {
             var screen = New(parent, name);
             Stretch(screen);
             var image = screen.AddComponent<Image>();
-            image.sprite = LoadSprite(background);
+            string key = Path.GetFileNameWithoutExtension(background).Replace("bg_", "");
+            var gears = GearLayout().backgrounds.FirstOrDefault(b => b.key == key);
+            image.sprite = LoadSprite(gears != null ? $"bg_{key}_nogears.png" : background);
+            if (gears == null) return screen;
+
+            foreach (var g in gears.gears)
+            {
+                var gear = New(screen.transform, "Gear");
+                var rt = gear.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(g.x0, g.y0);
+                rt.anchorMax = new Vector2(g.x1, g.y1);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var gearImage = gear.AddComponent<Image>();
+                gearImage.sprite = LoadSprite(g.sprite);
+                gearImage.raycastTarget = false;
+                gear.AddComponent<SpinningGear>().speed = g.speed;
+            }
             return screen;
+        }
+
+        // Разметка шестерёнок из скрипта подготовки картинок: прямоугольник в долях фона и скорость (°/с)
+        [System.Serializable] class Gear { public string sprite; public float x0, y0, x1, y1, speed; }
+        [System.Serializable] class GearBackground { public string key; public Gear[] gears; }
+        [System.Serializable] class GearFile { public GearBackground[] backgrounds; }
+
+        static GearFile GearLayout()
+        {
+            var json = AssetDatabase.LoadAssetAtPath<TextAsset>($"{SpriteDir}/gears.json");
+            return json != null ? JsonUtility.FromJson<GearFile>(json.text) : new GearFile { backgrounds = new GearBackground[0] };
         }
 
         // Кнопка-картинка из ЛР2 (текст нарисован на ней). Высота — по пропорциям картинки.
