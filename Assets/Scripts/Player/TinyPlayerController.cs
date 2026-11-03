@@ -68,7 +68,8 @@ namespace HouseCreators
             var mouse = Mouse.current;
             if (GamePause.IsPaused) return;
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame) LockCursor(true);
+            // Клик возвращает курсор в игру, но не в окне крафта — там мышь нужна для интерфейса
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !CraftingMenu.IsOpen) LockCursor(true);
 
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked && !lookLocked)
             {

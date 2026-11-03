@@ -41,7 +41,12 @@ namespace HouseCreators
         {
             if (ControlsMenu.ConsumesEscape) return;   // Esc отменил переназначение клавиши — это не «Назад»
 
-            if (mode == MenuMode.InGame && GameInput.Pressed(GameAction.Pause))
+            if (mode == MenuMode.InGame && GameInput.Pressed(GameAction.Pause) && CraftingMenu.IsOpen)
+            {
+                // Esc в окне крафта закрывает окно, а не открывает паузу
+                FindFirstObjectByType<CraftingMenu>().Close();
+            }
+            else if (mode == MenuMode.InGame && GameInput.Pressed(GameAction.Pause))
             {
                 if (!GamePause.IsPaused) OpenPause();
                 else Back();

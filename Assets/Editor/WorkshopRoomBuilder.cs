@@ -162,6 +162,7 @@ namespace HouseCreators.EditorTools
             Capsule(Group(room, "ShrinkCapsule"));
             ControlConsole(Group(room, "CapsuleConsole"));
             TempBatteries(Group(room, "Batteries"));
+            TaskNoteOnFloor(room);
             FloorRoute(Group(room, "Route_1_Floor"));
             ChestOfDrawers(Group(room, "Route_2_Chest"));
             Desk(Group(room, "Route_3_Desk_Shelves"));
@@ -402,6 +403,58 @@ namespace HouseCreators.EditorTools
             Battery(p, "Battery", V(74, 34 + BatteryRadius, 24.6f), V(0, 0, 90));
         }
 
+        // Верстак в блочном стиле: куб с пиксельной текстурой (атлас 48×16: верх | бок | перед, перед смотрит в комнату −X)
+        static void PlaceWorkbench(Transform p, Vector3 min, float size)
+        {
+            var go = new GameObject("Workbench");
+            go.transform.SetParent(p, false);
+            go.transform.position = min + new Vector3(size, size, size) * 0.5f;
+            var mesh = SaveMesh(AtlasCube(size), "Workbench");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mats["Workbench"];
+            go.AddComponent<BoxCollider>().size = Vector3.one * size;
+            go.AddComponent<Workbench>().displayName = "Верстак";
+        }
+
+        // Куб с центром в нуле; у каждой грани своя треть атласа
+        static Mesh AtlasCube(float size)
+        {
+            float h = size * 0.5f;
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            void Face(Vector3 n, Vector3 u, Vector3 v, int tile)
+            {
+                int i = verts.Count;
+                Vector3 c = n * h;
+                verts.AddRange(new[] { c - u * h - v * h, c + u * h - v * h, c + u * h + v * h, c - u * h + v * h });
+                float u0 = tile / 3f, u1 = (tile + 1) / 3f;
+                uvs.AddRange(new[] { new Vector2(u0, 0), new Vector2(u1, 0), new Vector2(u1, 1), new Vector2(u0, 1) });
+                tris.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
+            }
+            Face(Vector3.up, Vector3.right, Vector3.forward, 0);
+            Face(Vector3.down, Vector3.right, Vector3.back, 1);
+            Face(Vector3.left, Vector3.back, Vector3.up, 2);       // перед — в комнату
+            Face(Vector3.right, Vector3.forward, Vector3.up, 1);
+            Face(Vector3.forward, Vector3.left, Vector3.up, 1);
+            Face(Vector3.back, Vector3.right, Vector3.up, 1);
+            var mesh = new Mesh { name = "Workbench" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // Листок в клетку на полу у выхода из капсулы: подобрал — открывается меню задач
+        static void TaskNoteOnFloor(Transform p)
+        {
+            var note = Box(p, "TaskNote", V(44, 0, 29.5f), V(47, 0.06f, 33.5f), "PaperGrid");
+            note.transform.rotation = Quaternion.Euler(0, 20, 0);
+            note.AddComponent<TaskNote>().displayName = "Листок в клетку";
+        }
+
         // Остальные 4 батарейки ВРЕМЕННО на полу у двери капсулы (для проверки отсека).
         // Потом разнести по комнатам по плану из ЛР4.
         static void TempBatteries(Transform p)
@@ -495,7 +548,7 @@ namespace HouseCreators.EditorTools
             PrefabAt(p, Electronics + "pc.prefab", 25f, -90f, 130, 55, 0f, "PC");
             PrefabAt(p, Nappin + "(Prb)DeskLight.prefab", 12.5f, -90f, 126.5f, 77, deskY, "DeskLight");
             Cyl(p, "Mug", V(132, deskY, 36), 1.8f, 4f, "Mug");
-            Box(p, "Pickup_Notebook", V(130, deskY, 74), V(135, deskY + 0.6f, 78), "Pickup", trigger: true);
+            PlaceWorkbench(p, V(140, deskY, 70), 3.2f);
 
             // Стопки стоят на столешнице, верх — на прежних высотах маршрута (сверху тонкая книга добирает разницу)
             BookStack(p, "D1_Books_26.5", V(135.5f, deskY, 65), 2, 6f, 6f, 26.5f);
@@ -1116,6 +1169,8 @@ namespace HouseCreators.EditorTools
             hand.localPosition = new Vector3(0.35f, -0.3f, 0.7f);
             player.AddComponent<PlayerInventory>().handAnchor = hand;
             player.AddComponent<RadialInventoryMenu>();
+            player.AddComponent<TaskJournal>().paper = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Sprites/paper_grid.png");
+            player.AddComponent<CraftingMenu>();
             player.AddComponent<PlayerInteractor>().viewCamera = camera;
         }
 
@@ -1199,6 +1254,8 @@ namespace HouseCreators.EditorTools
             Mat("Interact", new Color(1f, 0.55f, 0.1f), 0.3f, 0.5f, new Color(1f, 0.5f, 0.1f) * 0.6f);
             Mat("Pickup", new Color(1f, 0.85f, 0.15f), 0f, 0.5f, new Color(1f, 0.8f, 0.1f) * 0.8f);
             Mat("BatteryBody", new Color(0.1f, 0.1f, 0.11f), 0.4f, 0.6f);
+            Mat("PaperGrid", Color.white, 0f, 0.15f, null, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Sprites/paper_grid.png"));
+            Mat("Workbench", Color.white, 0f, 0.2f, null, PixelTexture("Assets/WorkshopRoom/Textures/workbench.png"));
             Mat("BatteryCopper", new Color(0.85f, 0.5f, 0.2f), 0.9f, 0.65f, new Color(0.9f, 0.5f, 0.15f) * 0.4f);
             Mat("LampGlow", Color.white, 0f, 0.5f, new Color(1f, 0.95f, 0.85f) * 2.5f);
             Mat("TubeGlow", Color.white, 0f, 0.5f, new Color(1f, 0.97f, 0.9f) * 1.6f);
@@ -1214,6 +1271,21 @@ namespace HouseCreators.EditorTools
             mats["DiffuserGlass"].SetFloat("_Cull", (float)CullMode.Back);
             Mat("LampInner", new Color(0.55f, 0.56f, 0.58f), 0f, 0.15f);
             AssetDatabase.SaveAssets();
+        }
+
+        // Пиксельная текстура: без сглаживания и mip-карт, чтобы пиксели оставались чёткими квадратами
+        static Texture2D PixelTexture(string path)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer != null && importer.filterMode != FilterMode.Point)
+            {
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         static void Mat(string name, Color color, float metallic = 0f, float smoothness = 0.3f, Color? emission = null,

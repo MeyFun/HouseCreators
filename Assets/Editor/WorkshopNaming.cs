@@ -52,6 +52,8 @@ namespace HouseCreators.EditorTools
             { "BigButton", "Knopka_rezhima" },
             { "BigButton_Base", "Knopka_rezhima_Osnovanie" },
             { "Battery_Bay", "Otsek_batareek" },
+            { "Workbench", "Verstak" },
+            { "TaskNote", "Listok_zadach" },
         };
 
         // Только сложные слова; всё, чего здесь нет, остаётся по-английски
