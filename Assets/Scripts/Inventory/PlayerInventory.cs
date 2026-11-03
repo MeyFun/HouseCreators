@@ -23,7 +23,8 @@ namespace HouseCreators
         public string HeldId => Held != null ? Held.itemId : null;
         public int CollectedTotal { get; private set; }   // сколько предметов подобрано за игру (для достижения)
 
-        public bool Add(Pickup item)
+        // countAsCollected = false — для предметов, вернувшихся из окна крафта или скрафченных (не «найденных»)
+        public bool Add(Pickup item, bool countAsCollected = true)
         {
             var stack = stacks.Find(s => s.id == item.itemId);
             if (stack == null)
@@ -34,8 +35,21 @@ namespace HouseCreators
             }
             stack.items.Add(item);
             Stow(item);
-            CollectedTotal++;
+            if (countAsCollected) CollectedTotal++;
             return true;
+        }
+
+        // Забрать один предмет из стопки (например, в сетку верстака). Если он был в руках — руки освобождаются.
+        public Pickup TakeOne(int index)
+        {
+            if (index < 0 || index >= stacks.Count) return null;
+            var stack = stacks[index];
+            if (Held != null && Held.itemId == stack.id) Hold(-1);
+            var item = stack.items[stack.items.Count - 1];
+            stack.items.RemoveAt(stack.items.Count - 1);
+            if (stack.items.Count == 0) stacks.RemoveAt(index);
+            item.transform.SetParent(null, true);
+            return item;
         }
 
         // Взять в руки предмет из стопки с номером index (номер сектора меню). Пустой сектор — убрать всё из рук.

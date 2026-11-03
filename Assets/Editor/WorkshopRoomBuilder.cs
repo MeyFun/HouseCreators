@@ -40,6 +40,12 @@ namespace HouseCreators.EditorTools
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         static System.Random rnd;
         static CapsuleMachine machine;   // создаётся в Capsule(), к нему подключаются кнопка и рычаг пульта
+        static Workbench workbench;      // создаётся в Desk(), рецепты добавляет CraftingPuzzles()
+        static GameObject mouseTrap;     // создаётся в Attic(), становится препятствием в CraftingPuzzles()
+
+        // Батарея отопления под окном: секции по 1.8 с шагом 2.2 — щели 0.4 (батарейка 0.36 в диаметре)
+        const int RadiatorFins = 18;
+        const float RadiatorX0 = 36f, RadiatorPitch = 2.2f;
         // Внутренность светильника — на своём Rendering Layer («Light Layer 1»): свет комнаты сквозь стеклянный пол
         // её не засвечивает. Обычный cullingMask у ламп не подходит — в Forward+ он игнорируется.
         const uint DefaultRenderingLayer = 1u << 0;
@@ -168,6 +174,7 @@ namespace HouseCreators.EditorTools
             Desk(Group(room, "Route_3_Desk_Shelves"));
             Bookcase(Group(room, "Route_4_Bookcase"));
             DoorAndWardrobe(Group(room, "Route_5_Door_Wardrobe"));
+            CraftingPuzzles(Group(room, "Crafting"));
             Lighting(Group(room, "Lights"));
 
             BuildPlayer(Route[0].pos + Vector3.up * 0.05f, 135f);
@@ -239,7 +246,7 @@ namespace HouseCreators.EditorTools
             Box(p, "VentDuct_Seam_1", V(55, AtticFloor + CrawlGap - 0.2f, 94.8f), V(55.6f, AtticRoof, 100.2f), "MetalDark");
             Box(p, "VentDuct_Seam_2", V(85, AtticFloor + CrawlGap - 0.2f, 94.8f), V(85.6f, AtticRoof, 100.2f), "MetalDark");
             Box(p, "Cable_Run", V(T, AtticFloor, 72), V(66, AtticFloor + 0.3f, 73), "Cable");
-            Box(p, "MouseTrap", V(50, AtticFloor, 112), V(56, AtticFloor + 0.6f, 115), "WoodLight");
+            mouseTrap = Box(p, "MouseTrap", V(50, AtticFloor, 112), V(56, AtticFloor + 0.6f, 115), "WoodLight");
             Box(p, "MouseTrap_Bar", V(50.5f, AtticFloor + 0.6f, 112.3f), V(55.5f, AtticFloor + 0.9f, 112.6f), "Metal");
             Sphere(p, "DustBunny_1", V(20, AtticFloor + 0.8f, 98), 0.8f, "Dust");
             Sphere(p, "DustBunny_2", V(80, AtticFloor + 0.6f, 118), 0.6f, "Dust");
@@ -276,9 +283,10 @@ namespace HouseCreators.EditorTools
             Box(window, "Curtain_L", V(22, 18, T + 0.5f), V(29, 56, T + 2.5f), "Curtain");
             Box(window, "Curtain_R", V(81, 18, T + 0.5f), V(88, 56, T + 2.5f), "Curtain");
             Box(window, "CurtainRod", V(18, 57, T + 1f), V(92, 58, T + 2f), "Metal");
+            // Батарея отопления вплотную к стене: 18 секций с узкими щелями 0.4 (в одну из них закатилась батарейка)
             var radiator = Group(p, "Radiator");
-            for (int i = 0; i < 14; i++)
-                Box(radiator, "Fin_" + i, V(36 + i * 2.8f, 4, T + 0.6f), V(37.8f + i * 2.8f, 17, T + 3.2f), "Radiator");
+            for (int i = 0; i < RadiatorFins; i++)
+                Box(radiator, "Fin_" + i, V(RadiatorX0 + i * RadiatorPitch, 4, T), V(RadiatorX0 + 1.8f + i * RadiatorPitch, 17, T + 2.6f), "Radiator");
 
             // Часы, чертёж капсулы, перфопанель
             var clock = Cyl(p, "Clock", V(0, 0, 0), 4f, 0.6f, "ClockFace");
@@ -413,7 +421,8 @@ namespace HouseCreators.EditorTools
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = mats["Workbench"];
             go.AddComponent<BoxCollider>().size = Vector3.one * size;
-            go.AddComponent<Workbench>().displayName = "Верстак";
+            workbench = go.AddComponent<Workbench>();
+            workbench.displayName = "Верстак";
         }
 
         // Куб с центром в нуле; у каждой грани своя треть атласа
@@ -455,11 +464,107 @@ namespace HouseCreators.EditorTools
             note.AddComponent<TaskNote>().displayName = "Листок в клетку";
         }
 
-        // Остальные 4 батарейки ВРЕМЕННО на полу у двери капсулы (для проверки отсека).
-        // Потом разнести по комнатам по плану из ЛР4.
+        // Две головоломки на батарейки (крафт на верстаке):
+        //  1. Батарейка застряла в щели батареи отопления → магнит (на полке у перфопанели) + нитки (в ящике комода)
+        //     = «Магнит на нитке».
+        //  2. Батарейка на взведённой мышеловке на чердаке → обломок карандаша (на столе) + ластик (на чемодане)
+        //     = «Распорка».
+        static void CraftingPuzzles(Transform p)
+        {
+            // Детали, разложенные по маршруту
+            var magnet = Item(p, "Magnet", "magnet", "Магнитик", V(146, 32.5f, 22), Vector3.zero, 0.6f, g =>
+            {
+                var c = g.position;
+                Box(g, "Leg_L", c + V(-0.25f, 0, -0.08f), c + V(-0.1f, 0.45f, 0.08f), "Plastic_Red");
+                Box(g, "Leg_R", c + V(0.1f, 0, -0.08f), c + V(0.25f, 0.45f, 0.08f), "Plastic_Red");
+                Box(g, "Arc", c + V(-0.25f, 0.45f, -0.08f), c + V(0.25f, 0.6f, 0.08f), "Plastic_Red");
+                Box(g, "Tip_L", c + V(-0.25f, 0, -0.085f), c + V(-0.1f, 0.08f, 0.085f), "Metal");
+                Box(g, "Tip_R", c + V(0.1f, 0, -0.085f), c + V(0.25f, 0.08f, 0.085f), "Metal");
+            });
+            var thread = Item(p, "ThreadSpool", "thread", "Катушка ниток", V(97.7f, 19.5f, 43.5f), Vector3.zero, 0.6f, g =>
+            {
+                var c = g.position;
+                Cyl(g, "Core", c, 0.12f, 0.75f, "WoodLight");
+                Cyl(g, "Thread", c + V(0, 0.1f, 0), 0.28f, 0.55f, "Paint_Blue");
+            });
+            float deskY = SurfaceY(125.2f, 52, 30);
+            var pencil = Item(p, "PencilStub", "pencil", "Обломок карандаша", V(125.2f, deskY + 0.1f, 52), V(90, 0, 0), 0.6f, g =>
+            {
+                var c = g.position;
+                Cyl(g, "Body", c - V(0, 0.45f, 0), 0.1f, 0.75f, "Mug");
+                Cyl(g, "Wood", c + V(0, 0.3f, 0), 0.07f, 0.15f, "WoodLight");
+                Cyl(g, "Lead", c + V(0, 0.45f, 0), 0.03f, 0.08f, "Ink");
+            });
+            var eraser = Item(p, "Eraser", "eraser", "Ластик", V(38, 57.5f, 116), V(0, 25, 0), 0.6f, g =>
+            {
+                var c = g.position;
+                Box(g, "Body", c + V(-0.3f, 0, -0.18f), c + V(0.3f, 0.25f, 0.18f), "Eraser");
+            });
+
+            // Скрафченные предметы: созданы заранее и спрятаны, верстак включает их при сборке
+            var results = Group(p, "CraftResults");
+            var magnetThread = Item(results, "MagnetOnThread", "magnet_thread", "Магнит на нитке", Vector3.zero, Vector3.zero, 0.45f, g =>
+            {
+                Box(g, "Magnet", V(-0.25f, 0, -0.08f), V(0.25f, 0.5f, 0.08f), "Plastic_Red");
+                Box(g, "Thread", V(-0.02f, 0.5f, -0.02f), V(0.02f, 1.8f, 0.02f), "Paint_Blue");
+                Cyl(g, "Spool", V(0, 1.8f, 0), 0.2f, 0.4f, "Paint_Blue");
+            });
+            var spacer = Item(results, "Spacer", "spacer", "Распорка", Vector3.zero, Vector3.zero, 0.5f, g =>
+            {
+                Cyl(g, "Pencil", V(0, -0.4f, 0), 0.1f, 0.8f, "Mug");
+                Box(g, "Eraser", V(-0.16f, 0.4f, -0.16f), V(0.16f, 0.7f, 0.16f), "Eraser");
+            });
+            foreach (var hidden in new[] { magnetThread, spacer }) hidden.gameObject.SetActive(false);
+            workbench.recipes = new[]
+            {
+                new Recipe { first = magnet.itemId, second = thread.itemId, result = magnetThread },
+                new Recipe { first = pencil.itemId, second = eraser.itemId, result = spacer },
+            };
+
+            // Головоломка 1: батарейка провалилась глубоко в щель между 8-й и 9-й секциями, почти у стены
+            float gapX = RadiatorX0 + 8 * RadiatorPitch + 1.8f + (RadiatorPitch - 1.8f) * 0.5f;
+            var stuck = Battery(p, "Battery_Radiator", V(gapX, 4.8f, T + 0.45f), Vector3.zero).GetComponent<Pickup>();
+            // Невидимая «щель» чуть шире самой щели и на 0.1 выступает перед секциями, чтобы в неё было легко попасть прицелом
+            var gap = new GameObject("RadiatorGap");
+            gap.transform.SetParent(p, false);
+            gap.transform.position = V(gapX, 5.5f, T + 1.35f);
+            gap.AddComponent<BoxCollider>().size = V(1.6f, 7f, 2.7f);
+            var gapControl = gap.AddComponent<MagnetGap>();
+            gapControl.displayName = "Щель в батарее отопления";
+            gapControl.battery = stuck;
+            gapControl.liftHeight = 13f;   // магнит вытягивает батарейку вверх из щели над батареей
+            gapControl.liftTime = 1.4f;
+
+            // Головоломка 2: батарейка на приманке мышеловки, распорка встанет у скобы
+            var bait = Battery(p, "Battery_MouseTrap", V(53, AtticFloor + 0.6f + BatteryRadius, 113.6f), V(0, 0, 90)).GetComponent<Pickup>();
+            var spot = Group(mouseTrap.transform.parent, "SpacerSpot");
+            spot.SetPositionAndRotation(V(51.2f, AtticFloor + 0.75f, 112.45f), Quaternion.Euler(90, 0, 0));
+            var trap = mouseTrap.AddComponent<MouseTrap>();
+            trap.displayName = "Мышеловка";
+            trap.battery = bait;
+            trap.spacerSpot = spot;
+        }
+
+        // Предмет, который можно поднять: модель собирается в build вокруг точки pos, потом поворачивается целиком
+        static Pickup Item(Transform p, string name, string id, string title, Vector3 pos, Vector3 euler, float handScale,
+            System.Action<Transform> build)
+        {
+            var g = Group(p, name);
+            g.position = pos;
+            build(g);
+            g.rotation = Quaternion.Euler(euler);
+            var item = g.gameObject.AddComponent<Pickup>();
+            item.itemId = id;
+            item.displayName = title;
+            item.handScale = handScale;
+            return item;
+        }
+
+        // Ещё 2 батарейки ВРЕМЕННО на полу у двери капсулы (для проверки отсека).
+        // Потом заменить головоломками, как в CraftingPuzzles().
         static void TempBatteries(Transform p)
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 2; i++)
                 Battery(p, "Battery_Temp_" + (i + 1), V(50, BatteryRadius, 31.5f + i * 1.5f), V(0, 0, 90));
         }
 
@@ -1255,6 +1360,7 @@ namespace HouseCreators.EditorTools
             Mat("Interact", new Color(1f, 0.55f, 0.1f), 0.3f, 0.5f, new Color(1f, 0.5f, 0.1f) * 0.6f);
             Mat("Pickup", new Color(1f, 0.85f, 0.15f), 0f, 0.5f, new Color(1f, 0.8f, 0.1f) * 0.8f);
             Mat("BatteryBody", new Color(0.1f, 0.1f, 0.11f), 0.4f, 0.6f);
+            Mat("Eraser", new Color(0.95f, 0.55f, 0.6f), 0f, 0.2f);
             Mat("PaperGrid", Color.white, 0f, 0.15f, null, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Sprites/paper_grid.png"));
             Mat("Workbench", Color.white, 0f, 0.2f, null, PixelTexture("Assets/WorkshopRoom/Textures/workbench.png"));
             Mat("BatteryCopper", new Color(0.85f, 0.5f, 0.2f), 0.9f, 0.65f, new Color(0.9f, 0.5f, 0.15f) * 0.4f);
