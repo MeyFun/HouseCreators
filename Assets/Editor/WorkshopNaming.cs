@@ -45,6 +45,11 @@ namespace HouseCreators.EditorTools
             { "Attic_Hatch", "Light_Cherdak_Lyuk" },
             { "Attic_Lamp", "Light_Cherdak_Lamp" },
             { "Tunnel_FallenBook_Pages", "Stranicy" },
+            { "PowerLever", "Rychag_pitaniya" },
+            { "LeverPivot", "Os_rychaga" },
+            { "LaunchZone", "Zona_zapuska" },
+            { "BigButton", "Knopka_rezhima" },
+            { "BigButton_Base", "Knopka_rezhima_Osnovanie" },
         };
 
         // Только сложные слова; всё, чего здесь нет, остаётся по-английски

@@ -1,0 +1,111 @@
+using System.Collections;
+using UnityEngine;
+
+namespace HouseCreators
+{
+    public enum CapsuleState { Shrink, GrowSelected, Powered, Running, Finished }
+
+    // Капсула уменьшения/увеличения. Висит на зоне-триггере внутри колбы.
+    // Порядок: кнопка на пульте — режим увеличения (платформа красная) → рычаг — питание (горит излучатель сверху)
+    // → игрок заходит в капсулу → вырастает до нормального роста. Конец игры, для новой попытки — перезапуск.
+    public class CapsuleMachine : MonoBehaviour
+    {
+        public Renderer platformGlow;
+        public Renderer emitterGlow;
+        public Color shrinkColor = new Color(0.2f, 0.8f, 1f);
+        public Color growColor = new Color(1f, 0.15f, 0.08f);
+        public float glowIntensity = 3f;
+
+        [Header("Увеличение")]
+        public Vector3 standPoint;          // центр платформы, куда встаёт игрок
+        public float targetScale = 25f;     // мир ×25: игрок 1.8 м → 45 м, колба 52 м
+        public float centerDuration = 1f;
+        public float growDuration = 3f;
+
+        public CapsuleState State { get; private set; } = CapsuleState.Shrink;
+        public bool IsGrowMode => State == CapsuleState.GrowSelected || State == CapsuleState.Powered;
+        public bool IsPowered => State == CapsuleState.Powered;
+        public bool IsBusy => State == CapsuleState.Running || State == CapsuleState.Finished;
+
+        MaterialPropertyBlock block;
+
+        void Start() => ApplyLights();
+
+        // Кнопка: переключает режим. Возврат в «уменьшение» заодно выключает питание.
+        public void ToggleGrowMode()
+        {
+            if (IsBusy) return;
+            State = IsGrowMode ? CapsuleState.Shrink : CapsuleState.GrowSelected;
+            ApplyLights();
+        }
+
+        // Рычаг: питание включается только в режиме увеличения
+        public void SetPower(bool on)
+        {
+            if (on && State == CapsuleState.GrowSelected) State = CapsuleState.Powered;
+            else if (!on && State == CapsuleState.Powered) State = CapsuleState.GrowSelected;
+            ApplyLights();
+        }
+
+        void OnTriggerEnter(Collider other)
+        {
+            var player = other.GetComponent<TinyPlayerController>();
+            if (player == null) return;
+            var interactor = player.GetComponent<PlayerInteractor>();
+
+            if (State == CapsuleState.Powered) StartCoroutine(Grow(player, interactor));
+            else if (State == CapsuleState.GrowSelected && interactor != null)
+                interactor.ShowMessage("Капсула без питания.\nВключите её рычагом на пульте", 3f);
+        }
+
+        IEnumerator Grow(TinyPlayerController player, PlayerInteractor interactor)
+        {
+            State = CapsuleState.Running;
+            player.movementLocked = true;
+            player.GetComponent<CharacterController>().enabled = false;
+            if (interactor != null) interactor.canInteract = false;
+
+            // Плавно ставим игрока в центр платформы
+            Vector3 from = player.transform.position;
+            for (float t = 0f; t < 1f; t += Time.deltaTime / centerDuration)
+            {
+                player.transform.position = Vector3.Lerp(from, standPoint, Mathf.SmoothStep(0f, 1f, t));
+                yield return null;
+            }
+            player.transform.position = standPoint;
+
+            // Рост с мерцанием излучателя
+            Vector3 startScale = player.transform.localScale;
+            for (float t = 0f; t < 1f; t += Time.deltaTime / growDuration)
+            {
+                player.transform.localScale = startScale * Mathf.Lerp(1f, targetScale, Mathf.SmoothStep(0f, 1f, t));
+                SetGlow(emitterGlow, growColor, glowIntensity * (1.5f + Mathf.Sin(t * 40f)));
+                yield return null;
+            }
+            player.transform.localScale = startScale * targetScale;
+
+            State = CapsuleState.Finished;
+            ApplyLights();
+            if (interactor != null)
+                interactor.ShowMessage("Вы снова нормального роста!\nЧтобы начать заново, перезапустите игру", float.PositiveInfinity);
+        }
+
+        // Платформа: голубая в режиме уменьшения, красная в режиме увеличения. Излучатель ярко горит при питании.
+        void ApplyLights()
+        {
+            Color color = State == CapsuleState.Shrink ? shrinkColor : growColor;
+            SetGlow(platformGlow, color, glowIntensity);
+            SetGlow(emitterGlow, color, State == CapsuleState.Powered || IsBusy ? glowIntensity : 0.15f);
+        }
+
+        void SetGlow(Renderer target, Color color, float intensity)
+        {
+            if (target == null) return;
+            block ??= new MaterialPropertyBlock();
+            target.GetPropertyBlock(block);
+            block.SetColor("_BaseColor", color);
+            block.SetColor("_EmissionColor", color * intensity);
+            target.SetPropertyBlock(block);
+        }
+    }
+}

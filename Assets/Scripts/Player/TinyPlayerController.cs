@@ -33,6 +33,9 @@ namespace HouseCreators
         [Header("Respawn")]
         public float killY = -20f;
 
+        // Включается капсулой на время увеличения: ходить нельзя, осматриваться мышью можно
+        [HideInInspector] public bool movementLocked;
+
         public PlayerState State { get; private set; }
 
         CharacterController controller;
@@ -63,6 +66,12 @@ namespace HouseCreators
                 Vector2 look = mouse.delta.ReadValue() * mouseSensitivity;
                 transform.Rotate(0f, look.x, 0f);
                 pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
+            }
+
+            if (movementLocked)
+            {
+                UpdateCamera();
+                return;
             }
 
             Vector2 input = new Vector2(
@@ -102,14 +111,16 @@ namespace HouseCreators
             else if (input.sqrMagnitude < 0.01f) State = PlayerState.Stand;
             else State = running ? PlayerState.Running : PlayerState.Walk;
 
-            if (cameraPivot != null)
-            {
-                float eye = Mathf.Lerp(crouchEyeHeight, standEyeHeight, Mathf.InverseLerp(crouchHeight, standHeight, controller.height));
-                cameraPivot.localPosition = new Vector3(0f, eye, 0f);
-                cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-            }
-
+            UpdateCamera();
             if (transform.position.y < killY) Respawn();
+        }
+
+        void UpdateCamera()
+        {
+            if (cameraPivot == null) return;
+            float eye = Mathf.Lerp(crouchEyeHeight, standEyeHeight, Mathf.InverseLerp(crouchHeight, standHeight, controller.height));
+            cameraPivot.localPosition = new Vector3(0f, eye, 0f);
+            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
         // Возвращает true, пока персонаж присевший (в том числе если встать мешает потолок).

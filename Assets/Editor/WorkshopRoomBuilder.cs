@@ -22,7 +22,7 @@ namespace HouseCreators.EditorTools
     //  5. Наличник двери → платяной шкаф → чемодан, шляпная коробка, коробки лесенкой → люк в потолке
     //  6. Чердак: балки, утеплитель, труба, вентиляционный короб (ползком)
     //  7. Корпус потолочного светильника (ползком) → разбитый рассеиватель → падение на пульт
-    //  8. Уступы пульта → переключатель режима и кнопка
+    //  8. Уступы пульта → кнопка режима (увеличение) и рычаг питания → назад в капсулу, рост
     public static class WorkshopRoomBuilder
     {
         const string ScenePath = "Assets/Scenes/Workshop_Room.unity";
@@ -39,6 +39,7 @@ namespace HouseCreators.EditorTools
 
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         static System.Random rnd;
+        static CapsuleMachine machine;   // создаётся в Capsule(), к нему подключаются кнопка и рычаг пульта
 
         struct Node
         {
@@ -137,7 +138,7 @@ namespace HouseCreators.EditorTools
             // 8. Пульт
             new Node("Уступ индикаторов 46", 68, 46f, 27.5f),
             new Node("Панель управления 34", 68, 34f, 22),
-            new Node("Переключатель режима", 64.5f, 34f, 24),
+            new Node("Рычаг питания", 64.5f, 34f, 24),
             new Node("КНОПКА", 72, 34f, 24.5f),
         };
 
@@ -299,7 +300,7 @@ namespace HouseCreators.EditorTools
             var c = V(32, 0, 40);
             const float r = 14f, top = 52f;
             Cyl(p, "Base", c, r + 1, 1.5f, "Machine");
-            Cyl(p, "Floor_Glow", c + Vector3.up * 1.5f, r - 2, 0.05f, "Glow");
+            var floorGlow = Cyl(p, "Floor_Glow", c + Vector3.up * 1.5f, r - 2, 0.05f, "Glow");
             Box(p, "Footprint_L", c + V(-3, 1.5f, -2), c + V(-0.5f, 1.6f, 5), "MetalDark");
             Box(p, "Footprint_R", c + V(0.5f, 1.5f, -2), c + V(3, 1.6f, 5), "MetalDark");
 
@@ -318,8 +319,20 @@ namespace HouseCreators.EditorTools
                 Cyl(p, "DoorPost", c + new Vector3(Mathf.Cos(rad) * r, 1.5f, Mathf.Sin(rad) * r), 0.8f, top - 1.5f, "Machine");
             }
             Cyl(p, "Cap", c + Vector3.up * top, r + 1, 4f, "Machine");
-            Cyl(p, "Cap_Emitter", c + Vector3.up * (top - 0.6f), r - 4, 0.6f, "Glow");
+            var emitter = Cyl(p, "Cap_Emitter", c + Vector3.up * (top - 0.6f), r - 4, 0.6f, "Glow");
             Cyl(p, "Cap_Dome", c + Vector3.up * (top + 4), r - 3, 2f, "MachineDark");
+
+            // Зона запуска внутри колбы: войти в неё при включённом питании — увеличиться
+            var zone = new GameObject("LaunchZone");
+            zone.transform.SetParent(p, false);
+            zone.transform.position = c + Vector3.up * 4.5f;
+            var trigger = zone.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.size = V(14, 6, 14);
+            machine = zone.AddComponent<CapsuleMachine>();
+            machine.platformGlow = floorGlow.GetComponent<Renderer>();
+            machine.emitterGlow = emitter.GetComponent<Renderer>();
+            machine.standPoint = c + Vector3.up * 1.55f;
 
             // Кабели к пульту
             Box(p, "Cable_1", V(46, 0, 38), V(60, 0.4f, 39.2f), "Cable");
@@ -337,14 +350,24 @@ namespace HouseCreators.EditorTools
                 Cyl(p, "Indicator_" + i, V(63 + i * 2.8f, 46, 29), 0.6f, 0.3f, i % 2 == 0 ? "Glow" : "Button");
             Box(p, "Ledge_Controls_34", V(61, 33, 18), V(75, 34, 30), "MachineDark");
             Box(p, "Screen", V(62, 36, 29.9f), V(74, 43, 30), "Screen");
-            var lever = Group(p, "ModeSwitch");
+            // Рычаг питания: ручка и шар поворачиваются вокруг точки на основании
+            var lever = Group(p, "PowerLever");
             Box(lever, "Base", V(63, 34, 25.5f), V(66, 35, 28.5f), "MetalDark");
-            Box(lever, "Lever", V(64, 35, 26.5f), V(65, 39, 27.5f), "Interact");
-            Sphere(lever, "Knob", V(64.5f, 39.5f, 27), 0.9f, "Interact");
+            var pivot = Group(lever, "LeverPivot");
+            pivot.position = V(64.5f, 35, 27);
+            Box(pivot, "Lever", V(64, 35, 26.5f), V(65, 39, 27.5f), "Interact");
+            Sphere(pivot, "Knob", V(64.5f, 39.5f, 27), 0.9f, "Interact");
+            var leverControl = lever.gameObject.AddComponent<ConsoleLever>();
+            leverControl.displayName = "Рычаг питания капсулы";
+            leverControl.machine = machine;
+            leverControl.pivot = pivot;
+
             Box(p, "Mode_Label_Shrink", V(62.5f, 34, 23.5f), V(64, 34.05f, 25), "Plastic_Blue");
             Box(p, "Mode_Label_Grow", V(65, 34, 23.5f), V(66.5f, 34.05f, 25), "Plastic_Red");
             Cyl(p, "BigButton_Base", V(72, 34, 21), 2f, 0.4f, "MetalDark");
-            Cyl(p, "BigButton", V(72, 34.4f, 21), 1.5f, 0.6f, "Button");
+            var button = Cyl(p, "BigButton", V(72, 34.4f, 21), 1.5f, 0.6f, "Button").AddComponent<ConsoleButton>();
+            button.displayName = "Кнопка режима капсулы";
+            button.machine = machine;
         }
 
         // ================= Маршрут 1: пол =================
@@ -399,7 +422,9 @@ namespace HouseCreators.EditorTools
         static void Desk(Transform p)
         {
             // Стол из Sci-Fi Office Pack вдоль восточной стены; столешница на высоте 25 (бортик чуть выше)
-            PrefabFit(p, Scifi + "Tables/Dark Oak/Drawer Table Long Dark Oak.prefab", 90f, V(124, 0, 10), V(W - T, 25.5f, 80), "Desk");
+            var desk = PrefabFit(p, Scifi + "Tables/Dark Oak/Drawer Table Long Dark Oak.prefab", 90f, V(124, 0, 10), V(W - T, 25.5f, 80), "Desk");
+            // Столешница в паке — «стекло» с шумной текстурой: при ходьбе по ней рябит в глазах. Ставим матовое дерево.
+            ReplaceMaterial(desk, "Table set Glass", "DeskWood");
             // Техника из Next-gen Electronics Pack и лампа из House Interior
             PrefabAt(p, Electronics + "monitor.prefab", 25f, -90f, 130, 23, 25f, "Monitor");
             PrefabAt(p, Electronics + "keyboard.prefab", 25f, -90f, 135.5f, 23, 25f, "Keyboard");
@@ -870,6 +895,18 @@ namespace HouseCreators.EditorTools
             return go;
         }
 
+        // Замена материала пака на свой только у этого экземпляра (ассет пака не меняется)
+        static void ReplaceMaterial(GameObject go, string from, string to)
+        {
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var list = r.sharedMaterials;
+                for (int i = 0; i < list.Length; i++)
+                    if (list[i] != null && list[i].name == from) list[i] = mats[to];
+                r.sharedMaterials = list;
+            }
+        }
+
         static Bounds FitBounds(GameObject go, string child)
         {
             var rs = go.GetComponentsInChildren<Renderer>().Where(r => child == null || r.name == child).ToArray();
@@ -964,6 +1001,7 @@ namespace HouseCreators.EditorTools
             cam.AddComponent<AudioListener>();
             if (cam.GetComponent<UniversalAdditionalCameraData>() == null) cam.AddComponent<UniversalAdditionalCameraData>();
             player.AddComponent<TinyPlayerController>().cameraPivot = pivot;
+            player.AddComponent<PlayerInteractor>().viewCamera = camera;
         }
 
         // ================= Материалы =================
