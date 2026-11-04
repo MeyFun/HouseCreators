@@ -30,7 +30,7 @@ namespace HouseCreators.EditorTools
         const float DoorH = 55f;      // высота дверного проёма
         const float CrawlGap = 1.3f;  // щель под дверью/шкафом: присед (1.0) проходит, стоя (1.8) — нет
 
-        enum Kind { Solid, Interact, Pickup, Hazard, Climb, Bounce, Moving, Checkpoint, Goal, Event }
+        enum Kind { Solid, Interact, Pickup, Hazard, Climb, Bounce, Moving, Goal, Event }
         enum Side { South, North, West, East }
 
         static readonly Dictionary<Kind, Material> colors = new Dictionary<Kind, Material>();
@@ -111,7 +111,6 @@ namespace HouseCreators.EditorTools
             // Два стола с разрывом
             Table(g, "DeskB_North", 99, 123, 52, 92, 25f);
             Table(g, "DeskA_South", 99, 123, 8, 46, 25f);
-            Block(g, "Checkpoint_DeskB", V(100.5f, 25, 54), V(106, 25.2f, 60), Kind.Checkpoint);
 
             // Стол B: клавиатура, монитор, пульт прибора
             Block(g, "Keyboard", V(101, 25, 64), V(107, 25.6f, 80));
@@ -171,8 +170,6 @@ namespace HouseCreators.EditorTools
             Block(g, "Cover_Shoe_3", V(178, 0, 126), V(192, 7, 136));
             Label(g, "Укрытия: ботинки", V(67, 10, 132), Ch2);
 
-            Block(g, "Checkpoint_Hall_Kitchen", V(108, 0.3f, 134), V(117, 0.5f, 138.5f), Kind.Checkpoint);
-            Block(g, "Checkpoint_Hall_Bedroom", V(158, 0.3f, 101.5f), V(167, 0.5f, 106), Kind.Checkpoint);
 
             Route(g, "Route_Ch2", Ch2, V(32.5f, 0.5f, 104), V(67, 0.5f, 120), V(137, 0.5f, 118), V(162.5f, 0.5f, 104), V(162.5f, 0.5f, 96));
             Route(g, "Route_Ch2_ToKitchen", Ch4, V(162.5f, 0.5f, 104), V(140, 0.5f, 124), V(112.5f, 0.5f, 136), V(112.5f, 0.5f, 144));
@@ -194,7 +191,6 @@ namespace HouseCreators.EditorTools
             Label(g, "Гл.3 Свисающее одеяло — подъём на кровать", V(157.5f, 10, 18), Ch3);
             Block(g, "Bounce_FallenPillow", V(141, 13, 44), V(149, 15, 58), Kind.Bounce);
             Label(g, "Подушка-батут → 2-я полка", V(145, 19, 51), Ch3);
-            Block(g, "Checkpoint_Bed", V(160, 13, 50), V(168, 13.2f, 58), Kind.Checkpoint);
 
             // Тумбочка с пультом (батарейка)
             Block(g, "Nightstand", V(184, 0, 14), V(196, 13, 26));
@@ -268,7 +264,6 @@ namespace HouseCreators.EditorTools
             Block(g, "Moving_ElevatorPlatform", V(60.5f, 0, 197), V(69.5f, 1, 205), Kind.Moving);
             Block(g, "BatterySlot", V(72, 0, 199), V(75, 4, 203), Kind.Interact);
             Label(g, "ИГРУШЕЧНЫЙ ЛИФТ: вставить БАТАРЕЙКУ (из спальни)\n→ подъём на столешницу", V(66, 8, 200), Ch4);
-            Block(g, "Checkpoint_Counter", V(54, top, 210), V(62, top + 0.2f, 218), Kind.Checkpoint);
 
             // Обеденный стол со стульями (альтернативная зона, бонус-скрепка)
             Table(g, "DiningTable", 95, 135, 160, 185, 19.5f);
@@ -286,7 +281,7 @@ namespace HouseCreators.EditorTools
             var text = "ЛЕГЕНДА МАКЕТА\n" +
                        "серый — геометрия\nоранжевый — взаимодействие (E)\nжёлтый — предмет в инвентарь\n" +
                        "красный — опасность\nсиний — лазание\nфиолетовый — батут\nбирюзовый — движется\n" +
-                       "зелёный — чекпоинт/цель\nголубой без коллайдера — появится по событию\n\n" +
+                       "зелёный — цель\nголубой без коллайдера — появится по событию\n\n" +
                        "Квест: Блокнот → Батарейка (спальня) → Лифт (кухня)\n→ Отвёртка → Радио (спальня) → Микросхема → Пульт";
             Label(parent, text, pos, Color.white);
         }
@@ -406,7 +401,7 @@ namespace HouseCreators.EditorTools
             if (UseColorCoding) go.GetComponent<Renderer>().sharedMaterial = colors[kind];
             var col = go.GetComponent<Collider>();
             if (kind == Kind.Event) Object.DestroyImmediate(col);
-            else if (kind == Kind.Pickup || kind == Kind.Hazard || kind == Kind.Checkpoint) col.isTrigger = true;
+            else if (kind == Kind.Pickup || kind == Kind.Hazard) col.isTrigger = true;
         }
 
         static Transform Group(Transform parent, string name)
@@ -473,7 +468,6 @@ namespace HouseCreators.EditorTools
                 case Kind.Climb: return new Color(0.2f, 0.45f, 1f);
                 case Kind.Bounce: return new Color(0.7f, 0.3f, 0.9f);
                 case Kind.Moving: return new Color(0.1f, 0.85f, 0.85f);
-                case Kind.Checkpoint: return new Color(0.2f, 0.8f, 0.3f);
                 case Kind.Goal: return new Color(0.55f, 1f, 0.2f);
                 case Kind.Event: return new Color(0.6f, 0.85f, 1f);
                 default: return Color.gray;

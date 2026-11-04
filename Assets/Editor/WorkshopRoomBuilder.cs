@@ -246,8 +246,7 @@ namespace HouseCreators.EditorTools
             Box(p, "VentDuct_Seam_1", V(55, AtticFloor + CrawlGap - 0.2f, 94.8f), V(55.6f, AtticRoof, 100.2f), "MetalDark");
             Box(p, "VentDuct_Seam_2", V(85, AtticFloor + CrawlGap - 0.2f, 94.8f), V(85.6f, AtticRoof, 100.2f), "MetalDark");
             Box(p, "Cable_Run", V(T, AtticFloor, 72), V(66, AtticFloor + 0.3f, 73), "Cable");
-            mouseTrap = Box(p, "MouseTrap", V(50, AtticFloor, 112), V(56, AtticFloor + 0.6f, 115), "WoodLight");
-            Box(p, "MouseTrap_Bar", V(50.5f, AtticFloor + 0.6f, 112.3f), V(55.5f, AtticFloor + 0.9f, 112.6f), "Metal");
+            mouseTrap = MouseTrapModel(p, V(50, AtticFloor, 112));
             Sphere(p, "DustBunny_1", V(20, AtticFloor + 0.8f, 98), 0.8f, "Dust");
             Sphere(p, "DustBunny_2", V(80, AtticFloor + 0.6f, 118), 0.6f, "Dust");
 
@@ -521,28 +520,77 @@ namespace HouseCreators.EditorTools
                 new Recipe { first = pencil.itemId, second = eraser.itemId, result = spacer },
             };
 
-            // Головоломка 1: батарейка провалилась глубоко в щель между 8-й и 9-й секциями, почти у стены
+            // Головоломка 1: батарейка застряла в щели между 8-й и 9-й секциями, у самого верха.
+            // Достать можно только сверху: забраться на батарею по лесенке RadiatorSteps и опустить магнит.
+            // Щель — от 13 до верха секций 17: с пола и с обувной коробки не дотянуться (глаза 1.6 + дотяг 3).
             float gapX = RadiatorX0 + 8 * RadiatorPitch + 1.8f + (RadiatorPitch - 1.8f) * 0.5f;
-            var stuck = Battery(p, "Battery_Radiator", V(gapX, 4.8f, T + 0.45f), Vector3.zero).GetComponent<Pickup>();
-            // Невидимая «щель» чуть шире самой щели и на 0.1 выступает перед секциями, чтобы в неё было легко попасть прицелом
+            var stuck = Battery(p, "Battery_Radiator", V(gapX, 16f, T + 1.3f), Vector3.zero).GetComponent<Pickup>();
+            // Невидимая «щель» чуть шире самой щели, верх вровень с секциями — в неё попадает прицел, когда смотришь вниз
             var gap = new GameObject("RadiatorGap");
             gap.transform.SetParent(p, false);
-            gap.transform.position = V(gapX, 5.5f, T + 1.35f);
-            gap.AddComponent<BoxCollider>().size = V(1.6f, 7f, 2.7f);
+            gap.transform.position = V(gapX, 15f, T + 1.35f);
+            gap.AddComponent<BoxCollider>().size = V(1.6f, 4f, 2.7f);
             var gapControl = gap.AddComponent<MagnetGap>();
             gapControl.displayName = "Щель в батарее отопления";
             gapControl.battery = stuck;
-            gapControl.liftHeight = 13f;   // магнит вытягивает батарейку вверх из щели над батареей
+            gapControl.liftHeight = 2.5f;   // магнит вытягивает батарейку вверх над секциями
             gapControl.liftTime = 1.4f;
 
-            // Головоломка 2: батарейка на приманке мышеловки, распорка встанет у скобы
-            var bait = Battery(p, "Battery_MouseTrap", V(53, AtticFloor + 0.6f + BatteryRadius, 113.6f), V(0, 0, 90)).GetComponent<Pickup>();
+            // Головоломка 2: батарейка на педали мышеловки, распорка ложится поперёк под боёк у пружин
+            var bait = Battery(p, "Battery_MouseTrap", V(54.9f, MouseTrapPedalTop + BatteryRadius, 113.5f), V(90, 0, 0)).GetComponent<Pickup>();
             var spot = Group(mouseTrap.transform.parent, "SpacerSpot");
-            spot.SetPositionAndRotation(V(51.2f, AtticFloor + 0.75f, 112.45f), Quaternion.Euler(90, 0, 0));
-            var trap = mouseTrap.AddComponent<MouseTrap>();
-            trap.displayName = "Мышеловка";
+            spot.SetPositionAndRotation(V(51.6f, MouseTrapTop + 0.1f, 113.4f), Quaternion.Euler(90, 0, 0));
+            var trap = mouseTrap.GetComponent<MouseTrap>();
             trap.battery = bait;
             trap.spacerSpot = spot;
+        }
+
+        const float MouseTrapTop = AtticFloor + 0.35f;          // верх дощечки
+        const float MouseTrapPedalTop = MouseTrapTop + 0.08f;   // верх педали с приманкой
+
+        // Взведённая мышеловка 6×3 (как крысоловка — в масштабе ×25 обычная была бы меньше батарейки).
+        // Ось пружин поперёк дощечки посередине (x0 + 3). П-образный боёк отведён назад и лежит на дощечке,
+        // фиксатор-планка тянется от бойка через ось к педали. При срабатывании боёк поворачивается вокруг оси
+        // и хлопает по педали.
+        static GameObject MouseTrapModel(Transform p, Vector3 at)
+        {
+            float x0 = at.x, z0 = at.z, top = MouseTrapTop, axisX = x0 + 3f, zMid = z0 + 1.5f;
+            var trapBase = Box(p, "MouseTrap", at, V(x0 + 6, top, z0 + 3), "WoodLight");
+            var parts = Group(p, "MouseTrap_Parts");
+
+            foreach (var (name, z) in new[] { ("MouseTrap_Spring_L", z0 + 0.45f), ("MouseTrap_Spring_R", z0 + 2.05f) })
+            {
+                var spring = Cyl(parts, name, V(axisX, top + 0.22f, z) - Vector3.up * 0.25f, 0.22f, 0.5f, "Metal");
+                spring.transform.rotation = Quaternion.Euler(90, 0, 0);
+            }
+            Box(parts, "MouseTrap_Staple_L", V(axisX - 0.35f, top, z0 + 0.15f), V(axisX - 0.25f, top + 0.5f, z0 + 2.85f), "MetalDark");
+            Box(parts, "MouseTrap_Staple_R", V(axisX + 0.25f, top, z0 + 0.15f), V(axisX + 0.35f, top + 0.5f, z0 + 2.85f), "MetalDark");
+
+            // Боёк: две боковые проволоки и поперечина. Группа с опорой на оси пружин — её и вращает MouseTrap.
+            var hammer = Group(parts, "MouseTrap_Striker");
+            hammer.position = V(axisX, top + 0.22f, zMid);
+            float hy0 = top + 0.02f, hy1 = top + 0.14f, back = x0 + 0.5f;
+            Box(hammer, "Side_L", V(back, hy0, z0 + 0.25f), V(axisX, hy1, z0 + 0.37f), "Metal");
+            Box(hammer, "Side_R", V(back, hy0, z0 + 2.63f), V(axisX, hy1, z0 + 2.75f), "Metal");
+            Box(hammer, "Cross", V(back, hy0, z0 + 0.25f), V(back + 0.12f, hy1, z0 + 2.75f), "Metal");
+
+            // Фиксатор: от поперечины бойка через ось до защёлки педали; при срабатывании откидывается вверх
+            var holdBar = Group(parts, "MouseTrap_HoldBar");
+            holdBar.position = V(back + 0.06f, hy1, zMid);
+            Box(holdBar, "Bar", V(back, hy1, zMid - 0.05f), V(x0 + 4.3f, hy1 + 0.08f, zMid + 0.05f), "Metal");
+
+            Box(parts, "MouseTrap_Pedal", V(x0 + 4.2f, top, z0 + 0.85f), V(x0 + 5.6f, MouseTrapPedalTop, z0 + 2.15f), "Metal");
+            Box(parts, "MouseTrap_Catch", V(x0 + 4.2f, MouseTrapPedalTop, zMid - 0.12f), V(x0 + 4.35f, MouseTrapPedalTop + 0.2f, zMid + 0.12f), "MetalDark");
+
+            // Детали без коллайдеров: прицел попадает в дощечку, а боёк при повороте никого не толкает
+            foreach (var c in parts.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+
+            var trap = trapBase.AddComponent<MouseTrap>();
+            trap.displayName = "Мышеловка";
+            trap.hammer = hammer;
+            trap.holdBar = holdBar;
+            trap.snapClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/mousetrap_snap.wav");
+            return trapBase;
         }
 
         // Предмет, который можно поднять: модель собирается в build вокруг точки pos, потом поворачивается целиком
@@ -585,6 +633,35 @@ namespace HouseCreators.EditorTools
             return g.gameObject;
         }
 
+        // Боковая ветка к батарее отопления: коробки лесенкой вдоль южной стены от пола до её восточного торца.
+        // Ступени по +1.5 (прыжок 2.2), глубина 2 — между плинтусом и ножками кресла. С верхней ступени 16.5 —
+        // на верх секций 17, оттуда магнит опускается в щель.
+        const int RadiatorStepCount = 11;
+        const float RadiatorStepX0 = 75.4f, RadiatorStepWidth = 2.6f;
+
+        static void RadiatorSteps(Transform p)
+        {
+            var g = Group(p, "RadiatorSteps");
+            for (int i = 0; i < RadiatorStepCount; i++)
+            {
+                float x = RadiatorStepX0 + RadiatorStepWidth * i, top = 16.5f - 1.5f * i;
+                Carton(g, $"Step_Box_{top}", V(x, 0, 2f), V(x + RadiatorStepWidth, top, 4f));
+            }
+        }
+
+        static Node[] RadiatorBranch()
+        {
+            var nodes = new List<Node> { new Node("Пол у лесенки", 103, 0, 7) };
+            for (int i = RadiatorStepCount - 1; i >= 0; i--)
+            {
+                float top = 16.5f - 1.5f * i;
+                nodes.Add(new Node($"Коробка {top}", RadiatorStepX0 + RadiatorStepWidth * (i + 0.5f), top, 3f, jump: true));
+            }
+            nodes.Add(new Node("Верх батареи 17", 71, 17f, 2.8f, jump: true));
+            nodes.Add(new Node("Над щелью с батарейкой", 57.5f, 17f, 2.8f));
+            return nodes.ToArray();
+        }
+
         // ================= Маршрут 1: пол =================
 
         static void FloorRoute(Transform p)
@@ -598,6 +675,7 @@ namespace HouseCreators.EditorTools
             Carton(p, "R5_Box_7.5", V(71, 0, 6), V(79, 7.5f, 14));
             PaintCan(p, "R6_PaintCan_9", V(72, 0, 21), 3.2f, 9f, "Paint_Blue");
             PaintCan(p, "Decor_PaintCan", V(110, 0, 8), 3.2f, 6f, "Paint_Green");
+            RadiatorSteps(p);
 
             var toolbox = Group(p, "R7_Toolbox_10.5");
             Box(toolbox, "Body", V(74, 0, 26.5f), V(84, 9.5f, 34), "Toolbox");
@@ -792,12 +870,19 @@ namespace HouseCreators.EditorTools
         [MenuItem("Tools/HouseCreators/Workshop: Validate Route")]
         public static bool ValidateRoute()
         {
+            bool main = RunBot(Route, "Маршрут");
+            bool branch = RunBot(RadiatorBranch(), "Ветка к батарее отопления");
+            return main && branch;
+        }
+
+        static bool RunBot(Node[] route, string title)
+        {
             var player = Object.FindFirstObjectByType<TinyPlayerController>();
             if (player == null) { Debug.LogError("[Workshop] Player not found"); return false; }
             var pcc = player.GetComponent<CharacterController>();
 
             var bot = new GameObject("RouteBot") { layer = 2, hideFlags = HideFlags.HideAndDontSave };
-            bot.transform.position = Route[0].pos + Vector3.up * 0.05f;
+            bot.transform.position = route[0].pos + Vector3.up * 0.05f;
             var cc = bot.AddComponent<CharacterController>();
             cc.height = pcc.height;
             cc.radius = pcc.radius;
@@ -820,9 +905,9 @@ namespace HouseCreators.EditorTools
 
             for (int f = 0; f < 30; f++) { vel.y += g * dt; cc.Move(vel * dt); if (cc.isGrounded) vel.y = -2f; }
 
-            for (int i = 1; i < Route.Length; i++)
+            for (int i = 1; i < route.Length; i++)
             {
-                var node = Route[i];
+                var node = route[i];
                 float startY = bot.transform.position.y, t = 0f;
                 string result = null;
                 bool jumped = false;
@@ -892,8 +977,8 @@ namespace HouseCreators.EditorTools
             Object.DestroyImmediate(bot);
             pcc.enabled = playerWasEnabled;
             string summary = allOk
-                ? $"[Workshop] Маршрут ПРОХОДИМ: {Route.Length - 1} участков, {jumps} прыжков, {crawls} лаза, ~{total / 60f:0.0} мин идеального прохождения."
-                : "[Workshop] Маршрут НЕ ПРОХОДИМ.";
+                ? $"[Workshop] {title} ПРОХОДИМ: {route.Length - 1} участков, {jumps} прыжков, {crawls} лаза, ~{total / 60f:0.0} мин идеального прохождения."
+                : $"[Workshop] {title} НЕ ПРОХОДИМ.";
             Debug.Log(summary + "\n" + log);
             return allOk;
         }
