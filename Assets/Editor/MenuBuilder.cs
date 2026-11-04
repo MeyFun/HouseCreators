@@ -215,7 +215,7 @@ namespace HouseCreators.EditorTools
 
                 var button = key.AddComponent<Button>();
                 button.targetGraphic = image;
-                key.AddComponent<MenuButton>();
+                AddMenuButton(key);
                 UnityEventTools.AddIntPersistentListener(button.onClick, menu.StartListening, actions.Count);
                 actions.Add(row.action.Value);
                 labels.Add(text);
@@ -337,9 +337,13 @@ namespace HouseCreators.EditorTools
             colors.pressedColor = new Color(0.75f, 0.75f, 0.75f);
             colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.75f);
             button.colors = colors;
-            go.AddComponent<MenuButton>();
+            AddMenuButton(go);
             return button;
         }
+
+        // Анимация наведения/нажатия и щелчок при клике
+        static void AddMenuButton(GameObject go) =>
+            go.AddComponent<MenuButton>().click = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/ui_click.wav");
 
         static void On(Button button, UnityAction action) => UnityEventTools.AddPersistentListener(button.onClick, action);
 
