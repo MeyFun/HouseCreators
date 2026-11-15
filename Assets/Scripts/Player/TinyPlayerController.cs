@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace HouseCreators
 {
     // Состояния из машины состояний (ЛР1). Interaction / UseItem добавятся вместе с системой взаимодействия.
-    public enum PlayerState { Stand, Walk, Running, Jumping, Crouch }
+    public enum PlayerState { Stand, Walk, Running, Jumping, Crouch, Climbing }
 
     // Простой контроллер от первого лица для уменьшенного учёного.
     // Клавиши берутся из GameInput (по умолчанию WASD, Ctrl — бег, Space — прыжок, Shift — присед).
@@ -39,6 +39,12 @@ namespace HouseCreators
         // Включается радиальным инвентарём: мышь выбирает сектор, камера не вращается
         [HideInInspector] public bool lookLocked;
 
+        [Header("Лазание по шнуркам (ClimbRope)")]
+        public float climbSpeed = 2.5f;
+        public float climbDrain = 0.8f;      // выносливость в секунду подъёма
+        public float slideSpeed = 3f;        // без сил игрок съезжает вниз
+        public bool IsClimbing => rope != null;
+
         [Header("Полёт (админ, F3)")]
         public float flySpeed = 15f;
         public float flyFastSpeed = 45f;
@@ -58,6 +64,8 @@ namespace HouseCreators
         Vector3 spawnPosition;
         Quaternion spawnRotation;
         float pitch;
+        ClimbRope rope;
+        float regrabAt;                      // после прыжка со шнурка не цепляемся за него снова сразу же
 
         void Awake()
         {
@@ -96,6 +104,12 @@ namespace HouseCreators
             if (Flying)
             {
                 Fly(input);
+                return;
+            }
+
+            if (rope != null)
+            {
+                Climb(input);
                 return;
             }
 
@@ -142,8 +156,65 @@ namespace HouseCreators
             else if (input.sqrMagnitude < 0.01f) State = PlayerState.Stand;
             else State = running ? PlayerState.Running : PlayerState.Walk;
 
+            if (!controller.isGrounded && Time.time >= regrabAt) TryGrabRope();
             UpdateCamera();
             if (transform.position.y < killY) Respawn();
+        }
+
+        // В прыжке задели триггер шнурка — повисли на нём
+        void TryGrabRope()
+        {
+            float r = controller.radius;
+            Vector3 feet = transform.position;
+            var hits = Physics.OverlapCapsule(feet + Vector3.up * r, feet + Vector3.up * (controller.height - r), r,
+                Physics.AllLayers, QueryTriggerInteraction.Collide);
+            foreach (var hit in hits)
+            {
+                var found = hit.GetComponent<ClimbRope>();
+                if (found == null) continue;
+                rope = found;
+                velocity = Vector3.zero;
+                return;
+            }
+        }
+
+        // Висим на шнурке: тянемся к его оси, W/S — вверх/вниз, подъём тратит выносливость.
+        // Без сил — съезжаем. Наверху шагаем на полку, внизу (коснулись опоры) — отпускаем.
+        void Climb(Vector2 input)
+        {
+            bool tired = stamina != null && stamina.Exhausted;
+            float v = tired ? -slideSpeed : input.y * climbSpeed;
+            if (v > 0f && stamina != null) stamina.Drain(climbDrain * Time.deltaTime);
+
+            Vector3 toAxis = rope.transform.position - transform.position;
+            toAxis.y = 0f;
+            var flags = controller.Move(Vector3.ClampMagnitude(toAxis, 6f * Time.deltaTime) + Vector3.up * v * Time.deltaTime);
+            IsMoving = false;
+            State = PlayerState.Climbing;
+
+            if (GameInput.Pressed(GameAction.Jump))
+            {
+                // Отталкиваемся от шнурка назад, от полки
+                velocity = -rope.exitDirection.normalized * 3f + Vector3.up * Mathf.Sqrt(2f * jumpHeight * -gravity) * 0.6f;
+                ReleaseRope();
+                Jumped?.Invoke();
+            }
+            else if (transform.position.y >= rope.topY + 0.05f)
+            {
+                controller.Move(rope.exitDirection.normalized * rope.exitDistance);
+                ReleaseRope();
+            }
+            else if (v < 0f && (flags & CollisionFlags.Below) != 0)
+                ReleaseRope();
+
+            UpdateCamera();
+        }
+
+        void ReleaseRope()
+        {
+            rope = null;
+            airTime = 0f;
+            regrabAt = Time.time + 0.5f;
         }
 
         // Полёт сквозь стены для проверки уровня: летим туда, куда смотрит камера; прыжок — вверх, присед — вниз,
@@ -152,6 +223,7 @@ namespace HouseCreators
         {
             if (Flying == on || movementLocked) return;
             Flying = on;
+            rope = null;
             controller.enabled = !on;
             velocity = Vector3.zero;
             airTime = 0f;
@@ -202,6 +274,7 @@ namespace HouseCreators
             controller.enabled = false;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             velocity = Vector3.zero;
+            rope = null;
             controller.enabled = true;
         }
 

@@ -23,7 +23,7 @@ namespace HouseCreators.EditorTools
     //  6. Чердак: балки, утеплитель, труба, вентиляционный короб (ползком)
     //  7. Корпус потолочного светильника (ползком) → разбитый рассеиватель → падение на пульт
     //  8. Уступы пульта → кнопка режима (увеличение) и рычаг питания → назад в капсулу, рост
-    public static class WorkshopRoomBuilder
+    public static partial class WorkshopRoomBuilder
     {
         const string ScenePath = "Assets/Scenes/Workshop_Room.unity";
         const string MatDir = "Assets/WorkshopRoom/Materials";
@@ -174,6 +174,7 @@ namespace HouseCreators.EditorTools
             Desk(Group(room, "Route_3_Desk_Shelves"));
             Bookcase(Group(room, "Route_4_Bookcase"));
             DoorAndWardrobe(Group(room, "Route_5_Door_Wardrobe"));
+            Corridor(Group(room, "Corridor"));
             CraftingPuzzles(Group(room, "Crafting"));
             Lighting(Group(room, "Lights"));
 
@@ -198,11 +199,15 @@ namespace HouseCreators.EditorTools
         {
             Box(p, "Floor", V(0, -1, 0), V(W, 0, D), "FloorWood");
             Box(p, "Wall_S", V(0, 0, 0), V(W, AtticRoof + 1, T), "Wall");
-            Box(p, "Wall_N", V(0, 0, D - T), V(W, AtticRoof + 1, D), "Wall");
+            // Северная стена с дверным проёмом в коридор (дверь — DoorAndWardrobe)
+            Box(p, "Wall_N_W", V(0, 0, D - T), V(DoorX0, AtticRoof + 1, D), "Wall");
+            Box(p, "Wall_N_E", V(DoorX1, 0, D - T), V(W, AtticRoof + 1, D), "Wall");
+            Box(p, "Wall_N_Top", V(DoorX0, DoorTop, D - T), V(DoorX1, AtticRoof + 1, D), "Wall");
             Box(p, "Wall_W", V(0, 0, T), V(T, AtticRoof + 1, D - T), "Wall");
             Box(p, "Wall_E", V(W - T, 0, T), V(W, AtticRoof + 1, D - T), "Wall");
             Box(p, "Baseboard_S", V(T, 0, T), V(W - T, 3, T + 0.5f), "Trim");
-            Box(p, "Baseboard_N", V(T, 0, D - T - 0.5f), V(W - T, 3, D - T), "Trim");
+            Box(p, "Baseboard_N_W", V(T, 0, D - T - 0.5f), V(DoorX0, 3, D - T), "Trim");
+            Box(p, "Baseboard_N_E", V(DoorX1, 0, D - T - 0.5f), V(W - T, 3, D - T), "Trim");
             Box(p, "Baseboard_W", V(T, 0, T), V(T + 0.5f, 3, D - T), "Trim");
             Box(p, "Baseboard_E", V(W - T - 0.5f, 0, T), V(W - T, 3, D - T), "Trim");
             Box(p, "Cornice_S", V(T, H - 2, T), V(W - T, H, T + 1), "Trim");
@@ -608,12 +613,11 @@ namespace HouseCreators.EditorTools
             return item;
         }
 
-        // Ещё 2 батарейки ВРЕМЕННО на полу у двери капсулы (для проверки отсека).
+        // Ещё 1 батарейка ВРЕМЕННО на полу у двери капсулы (для проверки отсека); другая — на тумбочке в коридоре.
         // Потом заменить головоломками, как в CraftingPuzzles().
         static void TempBatteries(Transform p)
         {
-            for (int i = 0; i < 2; i++)
-                Battery(p, "Battery_Temp_" + (i + 1), V(50, BatteryRadius, 31.5f + i * 1.5f), V(0, 0, 90));
+            Battery(p, "Battery_Temp_1", V(50, BatteryRadius, 31.5f), V(0, 0, 90));
         }
 
         // Батарейка AA в масштабе мира ×25: длина ~1.25, радиус 0.18. Модель вдоль локальной оси Y, центр — в середине.
@@ -807,8 +811,9 @@ namespace HouseCreators.EditorTools
             // Дверь из House Interior (с коробкой) на северной стене; сверху свой наличник — узкий карниз 2 м
             var door = Group(p, "Door");
             // Лицевая сторона рамки у модели одна — разворачиваем её в комнату (при −90° рамка была видна только из стены)
-            PrefabFit(door, Nappin + "(Prb)Door.prefab", 90f, V(56, 0, D - T - 5), V(88, 52.5f, D - T), "Door");
-            Box(door, "Lintel_54.5", V(56, 52.5f, D - T - 2), V(88, 54.5f, D - T), "Trim");
+            var doorModel = PrefabFit(door, Nappin + "(Prb)Door.prefab", 90f, V(DoorX0, -DoorSink, D - T - 5), V(DoorX1, DoorTop, D - T), "Door");
+            OpenDoorLeaf(doorModel, 25f);   // приоткрыта внутрь мастерской: щель в коридор
+            Box(door, "Lintel_54.5", V(DoorX0, DoorTop, D - T - 2), V(DoorX1, DoorTop + 2, D - T), "Trim");
 
             // Платяной шкаф из House Interior в северо-западном углу: корпус вписан в 1.5–52 × 98–123.5, верх 56.
             // Приоткрытые дверцы и выдвинутые ящики префаба выступают в комнату.
@@ -840,6 +845,7 @@ namespace HouseCreators.EditorTools
             PointLight(p, "CapsuleGlow", V(32, 30, 40), new Color(0.3f, 0.9f, 1f), 50f, 300f);
             PointLight(p, "Attic_Hatch", V(15, AtticFloor + 4, 115), new Color(1f, 0.85f, 0.6f), 60f, 150f);
             PointLight(p, "Attic_Lamp", V(71, AtticFloor + 4, 95), new Color(1f, 0.85f, 0.6f), 60f, 150f);
+            CorridorLights(p);
 
             // Свет комнаты не попадает внутрь корпуса светильника; там свой мягкий свет от трубок
             foreach (var l in p.GetComponentsInChildren<Light>()) l.GetUniversalAdditionalLightData().renderingLayers = DefaultRenderingLayer;
@@ -872,7 +878,9 @@ namespace HouseCreators.EditorTools
         {
             bool main = RunBot(Route, "Маршрут");
             bool branch = RunBot(RadiatorBranch(), "Ветка к батарее отопления");
-            return main && branch;
+            bool corridor = true;
+            foreach (var (title, nodes) in CorridorBranches()) corridor &= RunBot(nodes, title);
+            return main && branch && corridor;
         }
 
         static bool RunBot(Node[] route, string title)
@@ -1462,6 +1470,7 @@ namespace HouseCreators.EditorTools
             // Только лицевые грани: изнутри светильника не видно нижней грани, которую засвечивает лампа комнаты
             mats["DiffuserGlass"].SetFloat("_Cull", (float)CullMode.Back);
             Mat("LampInner", new Color(0.55f, 0.56f, 0.58f), 0f, 0.15f);
+            CorridorMaterials();
             AssetDatabase.SaveAssets();
         }
 
