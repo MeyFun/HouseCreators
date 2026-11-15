@@ -44,6 +44,8 @@ namespace HouseCreators
         public float climbDrain = 0.8f;      // выносливость в секунду подъёма
         public float slideSpeed = 3f;        // без сил игрок съезжает вниз
         public bool IsClimbing => rope != null;
+        // Едет на бумажном самолётике (PaperPlane): управления и коллайдера нет, позицию задаёт самолётик
+        public bool IsRiding { get; private set; }
 
         [Header("Полёт (админ, F3)")]
         public float flySpeed = 15f;
@@ -91,8 +93,9 @@ namespace HouseCreators
                 pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
             }
 
-            if (movementLocked)
+            if (movementLocked || IsRiding)
             {
+                if (IsRiding) { IsMoving = false; State = PlayerState.Jumping; }
                 UpdateCamera();
                 return;
             }
@@ -210,6 +213,23 @@ namespace HouseCreators
             UpdateCamera();
         }
 
+        public void StartRide()
+        {
+            rope = null;
+            IsRiding = true;
+            controller.enabled = false;
+            velocity = Vector3.zero;
+        }
+
+        // Слез с самолётика: дальше падает сам, с переданной скоростью (в прыжке — по инерции полёта)
+        public void EndRide(Vector3 carry)
+        {
+            IsRiding = false;
+            controller.enabled = true;
+            velocity = carry;
+            airTime = 0f;
+        }
+
         void ReleaseRope()
         {
             rope = null;
@@ -221,7 +241,7 @@ namespace HouseCreators
         // бег — быстрее. Коллайдер игрока выключен, гравитации нет. Выключили — игрок просто падает с этого места.
         public void SetFlying(bool on)
         {
-            if (Flying == on || movementLocked) return;
+            if (Flying == on || movementLocked || IsRiding) return;
             Flying = on;
             rope = null;
             controller.enabled = !on;

@@ -8,13 +8,17 @@ namespace HouseCreators.EditorTools
     //  ножка — из середины коридора на восток: площадка и лестница вниз (закрыта детскими воротами, низ — DLC:
     //  гостиная с гонкой и кухня).
     // У западной стены коридора — тумбочка для обуви: паркур по 1-му ярусу → шнурок → 2-й ярус → ремешок сумки →
-    // верх, где лежит батарейка.
+    // верх, где лежит батарейка. С верха тумбочки — паркур по стене к полочке над дверью мастерской; там листы бумаги:
+    // сложенный самолётик сам летит вдоль коридора в спальню на стол со шредером (стол — только так).
     public static partial class WorkshopRoomBuilder
     {
         // Дверной проём мастерской (северная стена) — в нём стоит модель двери
         const float DoorX0 = 56f, DoorX1 = 88f, DoorTop = 52.5f;
         // У рамки модели высокий порог (2.4 — выше прыжка): утапливаем модель в пол, порог выступает на 0.07
         const float DoorSink = 2.45f;
+        // Проём в стене — по внутреннему краю рамки (стойки x 56.5–58 и 86–88, перекладина с 50.5): рамка стоит
+        // перед стеной с зазором, и проём по её внешнему краю светился щелью сбоку от стоек
+        const float DoorHoleX0 = 58.3f, DoorHoleX1 = 85.8f, DoorHoleTop = 50.6f;
 
         // Коридор: x 52–92 (1.6 м), z 125–225 (4 м)
         const float CorX0 = 52f, CorX1 = 92f, CorZ1 = 225f;
@@ -36,10 +40,103 @@ namespace HouseCreators.EditorTools
         static void Corridor(Transform p)
         {
             CorridorShell(Group(p, "Corridor_Shell"));
-            Room2(Group(p, "Room_2"));
+            var bedroom = Group(p, "Bedroom");
+            Room2(bedroom);
+            Bedroom(bedroom);
             Stairs(Group(p, "Stairwell"));
             CorridorDecor(Group(p, "Corridor_Decor"));
             ShoeBench(Group(p, "ShoeBench"));
+            WallParkour(Group(p, "WallParkour"));
+            PaperShelf(Group(p, "PaperShelf"));
+        }
+
+        // ================= Паркур по западной стене: тумбочка → полочка над дверью мастерской =================
+        // Ключница 15 → верхняя планка рамки зеркала 17 → шарф (лазание) → планка с крючками 34 (шапка — прыжок)
+        // → гирлянда (лазание) → полочка 54 над дверью. Всё крепится к стене x 52 и выступает в коридор.
+        const float RailTop = 34f, PaperShelfTop = 54f, PaperShelfZ1 = D + 6f;
+
+        static void WallParkour(Transform p)
+        {
+            float w = CorX0;
+            Box(p, "KeyBox", V(w, 12.5f, 154f), V(w + 2.5f, 15f, 158f), "WoodDark");
+            Box(p, "KeyBox_Hook", V(w + 2.5f, 13f, 155f), V(w + 2.9f, 13.4f, 155.4f), "Brass");
+
+            Box(p, "Mirror_Glass", V(w, 6f, 144.4f), V(w + 0.3f, 16.4f, 151.6f), "Glass");
+            Box(p, "Mirror_Frame_Top", V(w, 16.4f, 144f), V(w + 2f, 17f, 152f), "WoodDark");
+            Box(p, "Mirror_Frame_Bottom", V(w, 5.6f, 144f), V(w + 0.6f, 6f, 152f), "WoodDark");
+
+            // Планка с крючками вдоль стены до самой полочки; на крючке у середины — шапка (через неё прыжок)
+            Box(p, "HookRail", V(w, RailTop - 0.6f, PaperShelfZ1 - 2f), V(w + 2.5f, RailTop, 152f), "Wood");
+            for (float z = 133f; z < 152f; z += 4.5f)
+                Box(p, "HookRail_Hook", V(w + 2.5f, RailTop - 1.6f, z), V(w + 3.1f, RailTop - 0.6f, z + 0.4f), "Brass");
+            Box(p, "Hat", V(w + 0.2f, RailTop, 135.5f), V(w + 2.4f, RailTop + 1.2f, 138f), "Wool");
+
+            // Шарф свисает с конца планки до рамки зеркала — висит перед планкой, чтобы не биться о неё головой
+            Rope(p, "Scarf", V(w + 3.3f, 17.4f, 141f), V(w + 3.3f, RailTop - 0.2f, 141f), "Curtain",
+                RailTop, Vector3.left, 2.2f, V(1.8f, 0f, 2f));
+
+            // Гирлянда с полочки до планки — висит перед краем полочки
+            Rope(p, "Garland", V(w + 1.6f, RailTop + 0.6f, PaperShelfZ1 + 0.6f), V(w + 1.6f, PaperShelfTop + 0.2f, PaperShelfZ1 + 0.6f), "Cable",
+                PaperShelfTop, Vector3.back, 2.6f, V(2f, 0f, 1.6f));
+            for (float y = RailTop + 2f; y < PaperShelfTop; y += 3f)
+            {
+                var bulb = Sphere(p, "Garland_Bulb", V(w + 1.6f, y, PaperShelfZ1 + 0.85f), 0.25f, "LampGlow");
+                Object.DestroyImmediate(bulb.GetComponent<Collider>());
+            }
+        }
+
+        // Полочка над дверью мастерской (со стороны коридора) со стопкой листов; из листа складывается самолётик,
+        // который по траектории PlanePath летит вдоль коридора в спальню и в шредер на столе
+        static void PaperShelf(Transform p)
+        {
+            float w = CorX0;
+            Box(p, "Shelf", V(w, PaperShelfTop - 0.6f, D), V(w + 30f, PaperShelfTop, PaperShelfZ1), "WoodLight");
+            foreach (float x in new[] { w + 3f, w + 27f })
+                Box(p, "Shelf_Bracket", V(x - 0.3f, PaperShelfTop - 3f, D), V(x + 0.3f, PaperShelfTop - 0.6f, D + 3f), "MetalDark");
+
+            // Стопка листов A5 (3.7 × 5.25)
+            // в дальнем конце полочки: по пути от гирлянды к самолётику не мешает
+            var stackGo = Box(p, "PaperStack", V(w + 21f, PaperShelfTop, D + 1f), V(w + 26.25f, PaperShelfTop + 0.6f, D + 4.7f), "Paper");
+            var stack = stackGo.AddComponent<PaperStack>();
+            stack.displayName = "Листы бумаги";
+
+            var spawn = Group(p, "PlaneSpawn");
+            spawn.SetPositionAndRotation(PlanePath[0], Quaternion.LookRotation(PlanePath[1] - PlanePath[0]));
+
+            // Шаблон самолётика: спрятан, PaperStack делает из него копии
+            var plane = new GameObject("PaperPlane_Template");
+            plane.transform.SetParent(p, false);
+            plane.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
+            var mesh = SaveMesh(PaperPlaneMesh(4.5f, 3.2f, 0.7f), "PaperPlane");
+            plane.AddComponent<MeshFilter>().sharedMesh = mesh;
+            plane.AddComponent<MeshRenderer>().sharedMaterial = mats["PaperTwoSided"];
+            var box = plane.AddComponent<BoxCollider>();
+            box.center = V(0, -0.2f, 0);
+            box.size = V(3.2f, 0.6f, 4.5f);
+            var planeControl = plane.AddComponent<PaperPlane>();
+            planeControl.displayName = "Бумажный самолётик";
+            planeControl.path = PlanePath;
+            planeControl.shredder = shredder;
+            plane.SetActive(false);
+
+            stack.template = planeControl;
+            stack.spawnPoint = spawn;
+        }
+
+        // Самолётик: два крыла от носа к хвосту и киль снизу (двусторонний материал). Нос — к +Z.
+        static Mesh PaperPlaneMesh(float length, float span, float keel)
+        {
+            float z0 = -length * 0.5f, z1 = length * 0.5f;
+            var verts = new[]
+            {
+                V(0, 0, z1), V(-span * 0.5f, 0.15f, z0), V(0, 0, z0),     // левое крыло
+                V(0, 0, z1), V(0, 0, z0), V(span * 0.5f, 0.15f, z0),      // правое крыло
+                V(0, 0, z1 - 0.3f), V(0, 0, z0), V(0, -keel, z0 + 0.3f),  // киль
+            };
+            var mesh = new Mesh { name = "PaperPlane", vertices = verts, triangles = new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 } };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         // Открывает полотно двери (часть модели door_body) вокруг петель на западном краю.
@@ -76,16 +173,16 @@ namespace HouseCreators.EditorTools
             Box(p, "Cornice_W", V(CorX0, H - 2, D), V(CorX0 + 1, H, CorZ1), "Trim");
 
             // Северная стена коридора = южная стена второй комнаты, с проёмом напротив нашей двери
-            Box(p, "Wall_N_W", V(0, 0, CorZ1), V(DoorX0, top, Room2Z0), "Wall");
-            Box(p, "Wall_N_E", V(DoorX1, 0, CorZ1), V(W, top, Room2Z0), "Wall");
-            Box(p, "Wall_N_Top", V(DoorX0, DoorTop, CorZ1), V(DoorX1, top, Room2Z0), "Wall");
+            Box(p, "Wall_N_W", V(0, 0, CorZ1), V(DoorHoleX0, top, Room2Z0), "Wall");
+            Box(p, "Wall_N_E", V(DoorHoleX1, 0, CorZ1), V(W, top, Room2Z0), "Wall");
+            Box(p, "Wall_N_Top", V(DoorHoleX0, DoorHoleTop, CorZ1), V(DoorHoleX1, top, Room2Z0), "Wall");
 
             // Дверь во вторую комнату: та же модель, что у мастерской, распахнута внутрь комнаты
             var door = PrefabFit(p, Nappin + "(Prb)Door.prefab", 90f, V(DoorX0, -DoorSink, CorZ1 - 5), V(DoorX1, DoorTop, CorZ1), "Door_Room2");
             OpenDoorLeaf(door, -70f);
         }
 
-        // Пустая коробка второй комнаты: наполним, когда решим, что это за комната
+        // Коробка второй комнаты (спальни); мебель — Bedroom() в WorkshopBedroom.cs
         static void Room2(Transform p)
         {
             float top = H + 1;
@@ -251,7 +348,8 @@ namespace HouseCreators.EditorTools
             PointLight(p, "Corridor_Lamp_N", V(72, H - 5, 200), new Color(1f, 0.95f, 0.88f), 70f, 900f);
             PointLight(p, "Landing_Lamp", V(102, H - 8, 175), new Color(1f, 0.93f, 0.85f), 55f, 500f);
             PointLight(p, "Stairwell_Glow", V(170, -30, 175), new Color(1f, 0.8f, 0.6f), 80f, 400f);
-            PointLight(p, "Room2_Lamp", V(75, H - 6, (Room2Z0 + Room2Z1) * 0.5f), new Color(1f, 0.96f, 0.9f), 140f, 2500f);
+            // под абажуром люстры спальни (PendantLamp свисает от потолка примерно на 37)
+            PointLight(p, "Room2_Lamp", V(75, H - 38, (Room2Z0 + Room2Z1) * 0.5f + 8), new Color(1f, 0.93f, 0.82f), 140f, 2500f);
         }
 
         static void CorridorMaterials()
@@ -279,6 +377,9 @@ namespace HouseCreators.EditorTools
             Mat("BagLeather", new Color(0.55f, 0.3f, 0.18f), 0f, 0.45f);
             Mat("BagStrap", new Color(0.35f, 0.2f, 0.12f), 0f, 0.4f);
             Mat("Wool", new Color(0.7f, 0.25f, 0.3f), 0f, 0.05f);
+            Mat("PaperTwoSided", new Color(0.97f, 0.97f, 0.95f), 0f, 0.2f);
+            mats["PaperTwoSided"].SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);   // крылья видно с обеих сторон
+            BedroomMaterials();
         }
 
         // Ветки бота: проход в коридор и вторую комнату, участки тумбочки без лазания
@@ -292,8 +393,8 @@ namespace HouseCreators.EditorTools
                 new Node("Коридор", 84, 0, 132),
                 new Node("Середина коридора", 72, 0, 175),
                 new Node("У двери во вторую комнату", 72, 0, 214),
-                new Node("Порог второй комнаты", 70, 0, 232),
-                new Node("Вторая комната", 70, 0, 250),
+                new Node("Порог спальни", 72, 0, 232),
+                new Node("Спальня (под столом со шредером)", 80, 0, 248),
             });
             yield return ("Тумбочка: 1 ярус", new[]
             {
@@ -315,6 +416,24 @@ namespace HouseCreators.EditorTools
             {
                 new Node("Вылез по ремешку", BenchX1 - 1.2f, BenchTopY, 183),
                 new Node("К батарейке", BenchX1 - 1.2f, BenchTopY, 177.5f),
+            });
+            yield return ("Стена: к шарфу", new[]
+            {
+                new Node("Верх тумбочки у стены", CorX0 + 2.5f, BenchTopY, 161.5f),
+                new Node("Ключница 15", CorX0 + 1.3f, 15f, 156f, jump: true),
+                new Node("Рамка зеркала 17", CorX0 + 1f, 17f, 146f, jump: true),
+                new Node("Край рамки у шарфа", CorX0 + 1f, 17f, 144.6f),
+            });
+            yield return ("Стена: планка с крючками", new[]
+            {
+                new Node("Слез с шарфа", CorX0 + 1.2f, RailTop, 141f),
+                new Node("Через шапку", CorX0 + 1.2f, RailTop, 133.5f, jump: true),
+                new Node("Под гирляндой", CorX0 + 1.2f, RailTop, 131.5f),
+            });
+            yield return ("Полочка над дверью", new[]
+            {
+                new Node("Слез с гирлянды", CorX0 + 1.6f, PaperShelfTop, 129f),
+                new Node("К листам бумаги", CorX0 + 19.5f, PaperShelfTop, 128f),
             });
         }
     }

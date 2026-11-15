@@ -200,9 +200,9 @@ namespace HouseCreators.EditorTools
             Box(p, "Floor", V(0, -1, 0), V(W, 0, D), "FloorWood");
             Box(p, "Wall_S", V(0, 0, 0), V(W, AtticRoof + 1, T), "Wall");
             // Северная стена с дверным проёмом в коридор (дверь — DoorAndWardrobe)
-            Box(p, "Wall_N_W", V(0, 0, D - T), V(DoorX0, AtticRoof + 1, D), "Wall");
-            Box(p, "Wall_N_E", V(DoorX1, 0, D - T), V(W, AtticRoof + 1, D), "Wall");
-            Box(p, "Wall_N_Top", V(DoorX0, DoorTop, D - T), V(DoorX1, AtticRoof + 1, D), "Wall");
+            Box(p, "Wall_N_W", V(0, 0, D - T), V(DoorHoleX0, AtticRoof + 1, D), "Wall");
+            Box(p, "Wall_N_E", V(DoorHoleX1, 0, D - T), V(W, AtticRoof + 1, D), "Wall");
+            Box(p, "Wall_N_Top", V(DoorHoleX0, DoorHoleTop, D - T), V(DoorHoleX1, AtticRoof + 1, D), "Wall");
             Box(p, "Wall_W", V(0, 0, T), V(T, AtticRoof + 1, D - T), "Wall");
             Box(p, "Wall_E", V(W - T, 0, T), V(W, AtticRoof + 1, D - T), "Wall");
             Box(p, "Baseboard_S", V(T, 0, T), V(W - T, 3, T + 0.5f), "Trim");
