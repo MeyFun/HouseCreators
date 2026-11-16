@@ -43,12 +43,22 @@ namespace HouseCreators
             Interactable target = canInteract && !menuOpen ? FindTarget() : null;
             string action = target != null ? target.GetAction(this) : "";
 
+            // Съедобное в руке (жвачка): если прицел ни на что не наведён, E — съесть
+            var edible = action.Length == 0 && canInteract && !menuOpen && Inventory != null && Inventory.Held != null
+                ? Inventory.Held.GetComponent<Edible>() : null;
+
             if (action.Length > 0 && GameInput.Pressed(GameAction.Interact))
                 target.Interact(this);
+            else if (edible != null && target == null && GameInput.Pressed(GameAction.Interact))
+            {
+                edible.Eat(this);
+                edible = null;
+            }
 
             crosshair.SetActive(canInteract && !menuOpen);
             if (Time.time < messageUntil) Show(message);
             else if (target != null) Show(PromptFor(target));
+            else if (edible != null) Show($"{edible.verb} {Inventory.Held.displayName.ToLower()}? [{GameInput.KeyName(GameAction.Interact)}]");
             else panel.SetActive(false);
         }
 

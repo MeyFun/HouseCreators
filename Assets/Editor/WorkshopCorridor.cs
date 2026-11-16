@@ -142,9 +142,13 @@ namespace HouseCreators.EditorTools
         // Открывает полотно двери (часть модели door_body) вокруг петель на западном краю.
         // Положительный угол — внутрь помещения перед дверью (к −Z), отрицательный — за неё (к +Z).
         // Коллайдер-коробка рамки закрывает весь проём — меняем коллайдеры модели на сетку, чтобы в проём можно было пройти.
-        static void OpenDoorLeaf(GameObject doorModel, float angle)
+        // Рамка у модели тоньше коробки подгонки: двигаем модель так, чтобы задняя грань рамки легла на стену (wallZ),
+        // иначе между рамкой и стеной видна тёмная щель.
+        static void OpenDoorLeaf(GameObject doorModel, float angle, float wallZ)
         {
             UseMeshColliders(doorModel);
+            var frame = FindDeep(doorModel.transform, "door_frame").GetComponent<Renderer>().bounds;
+            doorModel.transform.position += Vector3.forward * (wallZ - frame.max.z);
             var leaf = doorModel.transform.Find("door/door_body") ?? FindDeep(doorModel.transform, "door_body");
             var b = leaf.GetComponentInChildren<Renderer>().bounds;
             leaf.RotateAround(new Vector3(b.min.x, 0f, b.center.z), Vector3.up, angle);
@@ -179,7 +183,7 @@ namespace HouseCreators.EditorTools
 
             // Дверь во вторую комнату: та же модель, что у мастерской, распахнута внутрь комнаты
             var door = PrefabFit(p, Nappin + "(Prb)Door.prefab", 90f, V(DoorX0, -DoorSink, CorZ1 - 5), V(DoorX1, DoorTop, CorZ1), "Door_Room2");
-            OpenDoorLeaf(door, -70f);
+            OpenDoorLeaf(door, -70f, CorZ1);
         }
 
         // Коробка второй комнаты (спальни); мебель — Bedroom() в WorkshopBedroom.cs
@@ -430,6 +434,8 @@ namespace HouseCreators.EditorTools
                 new Node("Через шапку", CorX0 + 1.2f, RailTop, 133.5f, jump: true),
                 new Node("Под гирляндой", CorX0 + 1.2f, RailTop, 131.5f),
             });
+            if (bedBranch != null) yield return ("Спальня: по кровати на тумбочку", bedBranch);
+            if (lampBranch != null) yield return ("Спальня: с провода к фонарику", lampBranch);
             yield return ("Полочка над дверью", new[]
             {
                 new Node("Слез с гирлянды", CorX0 + 1.6f, PaperShelfTop, 129f),

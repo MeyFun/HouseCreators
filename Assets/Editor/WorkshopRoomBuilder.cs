@@ -50,6 +50,8 @@ namespace HouseCreators.EditorTools
         // её не засвечивает. Обычный cullingMask у ламп не подходит — в Forward+ он игнорируется.
         const uint DefaultRenderingLayer = 1u << 0;
         const uint LampRenderingLayer = 1u << 1;
+        // Внутренность шкафа спальни: свет комнаты сюда не попадает, только луч фонарика
+        const uint DarkRenderingLayer = 1u << 2;
 
         struct Node
         {
@@ -167,7 +169,6 @@ namespace HouseCreators.EditorTools
             Decor(Group(room, "Decor"));
             Capsule(Group(room, "ShrinkCapsule"));
             ControlConsole(Group(room, "CapsuleConsole"));
-            TempBatteries(Group(room, "Batteries"));
             TaskNoteOnFloor(room);
             FloorRoute(Group(room, "Route_1_Floor"));
             ChestOfDrawers(Group(room, "Route_2_Chest"));
@@ -613,13 +614,6 @@ namespace HouseCreators.EditorTools
             return item;
         }
 
-        // Ещё 1 батарейка ВРЕМЕННО на полу у двери капсулы (для проверки отсека); другая — на тумбочке в коридоре.
-        // Потом заменить головоломками, как в CraftingPuzzles().
-        static void TempBatteries(Transform p)
-        {
-            Battery(p, "Battery_Temp_1", V(50, BatteryRadius, 31.5f), V(0, 0, 90));
-        }
-
         // Батарейка AA в масштабе мира ×25: длина ~1.25, радиус 0.18. Модель вдоль локальной оси Y, центр — в середине.
         const float BatteryRadius = 0.18f;
 
@@ -812,7 +806,7 @@ namespace HouseCreators.EditorTools
             var door = Group(p, "Door");
             // Лицевая сторона рамки у модели одна — разворачиваем её в комнату (при −90° рамка была видна только из стены)
             var doorModel = PrefabFit(door, Nappin + "(Prb)Door.prefab", 90f, V(DoorX0, -DoorSink, D - T - 5), V(DoorX1, DoorTop, D - T), "Door");
-            OpenDoorLeaf(doorModel, 25f);   // приоткрыта внутрь мастерской: щель в коридор
+            OpenDoorLeaf(doorModel, 25f, D - T);   // приоткрыта внутрь мастерской: щель в коридор
             Box(door, "Lintel_54.5", V(DoorX0, DoorTop, D - T - 2), V(DoorX1, DoorTop + 2, D - T), "Trim");
 
             // Платяной шкаф из House Interior в северо-западном углу: корпус вписан в 1.5–52 × 98–123.5, верх 56.
@@ -1365,7 +1359,23 @@ namespace HouseCreators.EditorTools
             var hand = new GameObject("Hand").transform;
             hand.SetParent(cam.transform, false);
             hand.localPosition = new Vector3(0.35f, -0.3f, 0.7f);
-            player.AddComponent<PlayerInventory>().handAnchor = hand;
+            var inventory = player.AddComponent<PlayerInventory>();
+            inventory.handAnchor = hand;
+
+            // Луч мини-фонарика: светит, пока фонарик в руке; достаёт и до тёмного слоя внутри шкафа спальни
+            var beamGo = new GameObject("FlashlightBeam");
+            beamGo.transform.SetParent(cam.transform, false);
+            beamGo.transform.localPosition = new Vector3(0.25f, -0.2f, 0.3f);
+            var beam = beamGo.AddComponent<Light>();
+            beam.type = LightType.Spot;
+            beam.spotAngle = 45f;
+            beam.innerSpotAngle = 25f;
+            beam.range = 45f;
+            beam.intensity = 120f;
+            beam.color = new Color(1f, 0.96f, 0.85f);
+            beam.enabled = false;
+            beam.GetUniversalAdditionalLightData().renderingLayers = DefaultRenderingLayer | DarkRenderingLayer;
+            beamGo.AddComponent<FlashlightBeam>().inventory = inventory;
             player.AddComponent<RadialInventoryMenu>();
             player.AddComponent<TaskJournal>().paper = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Sprites/paper_grid.png");
             player.AddComponent<CraftingMenu>();

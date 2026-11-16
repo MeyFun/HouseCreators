@@ -18,8 +18,11 @@ namespace HouseCreators
         public float Ratio => Current / max;
         public bool Exhausted { get; private set; }
         public bool CanRun => !Exhausted && Current > 0f;
+        // Жвачка: несколько секунд выносливость не тратится
+        public bool Boosted => Time.time < boostUntil;
 
         float lastDrain = -10f;
+        float boostUntil = -1f;
         CanvasGroup group;
         Image fill;
         float visibleUntil;
@@ -33,13 +36,24 @@ namespace HouseCreators
         // Вызывает контроллер каждый кадр бега
         public void Drain(float amount)
         {
+            if (Boosted) return;
             Current = Mathf.Max(0f, Current - amount);
             lastDrain = Time.time;
             if (Current <= 0f) Exhausted = true;
         }
 
+        // Бесконечная выносливость на seconds секунд: запас сразу полный, бег и лазание его не тратят
+        public void Boost(float seconds)
+        {
+            boostUntil = Time.time + seconds;
+            Current = max;
+            Exhausted = false;
+            visibleUntil = boostUntil;
+        }
+
         void Update()
         {
+            if (Boosted) Current = max;
             if (Time.time - lastDrain > regenDelay)
                 Current = Mathf.Min(max, Current + regen * Time.deltaTime);
             if (Exhausted && Ratio >= recoverShare) Exhausted = false;
@@ -57,7 +71,10 @@ namespace HouseCreators
 
             fill.fillAmount = Ratio;
             // Без сил полоса пульсирует — бег недоступен
-            fill.color = Exhausted ? new Color(1f, 1f, 1f, 0.55f + 0.45f * Mathf.Sin(Time.time * 10f)) : Color.white;
+            // Под жвачкой полоса золотая и мерцает, без сил — пульсирует
+            if (Boosted) fill.color = Color.Lerp(new Color(1f, 0.85f, 0.2f), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
+            else fill.color = Exhausted ? new Color(1f, 1f, 1f, 0.55f + 0.45f * Mathf.Sin(Time.time * 10f)) : Color.white;
+            if (Boosted) visibleUntil = Mathf.Max(visibleUntil, Time.time + 0.5f);
         }
 
         void BuildUI()
