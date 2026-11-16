@@ -7,6 +7,7 @@ namespace HouseCreators
     public class ConsoleLever : Interactable
     {
         public CapsuleMachine machine;
+        public GearMechanism mechanism;  // без всех шестерёнок рычаг заклинивает
         public Transform pivot;          // точка поворота у основания рычага
         public float offAngle = 25f;
         public float onAngle = -25f;
@@ -25,7 +26,15 @@ namespace HouseCreators
             return "Сначала включите режим увеличения кнопкой";
         }
 
-        public override void Interact(PlayerInteractor player) => machine.SetPower(!machine.IsPowered);
+        public override void Interact(PlayerInteractor player)
+        {
+            if (!machine.IsPowered && mechanism != null && !mechanism.Complete)
+            {
+                mechanism.Jam(player);
+                return;
+            }
+            machine.SetPower(!machine.IsPowered);
+        }
 
         void Update()
         {

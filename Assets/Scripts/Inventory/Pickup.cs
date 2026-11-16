@@ -7,6 +7,7 @@ namespace HouseCreators
     public class Pickup : Interactable
     {
         public string itemId = "item";
+        public Sprite icon;   // картинка для инвентаря и верстака — запекается сборщиком из модели предмета
 
         [Header("Вид в руках")]
         public Vector3 handEuler = new Vector3(10f, -25f, -60f);

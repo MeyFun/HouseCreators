@@ -22,9 +22,10 @@ namespace HouseCreators.EditorTools
         {
             new Vector3(64f, 54.75f, 128f),
             new Vector3(71f, 53.5f, 140f),
-            new Vector3(72f, 50f, 170f),
-            new Vector3(74f, 45f, 200f),
-            new Vector3(78f, 38f, 220f),
+            new Vector3(73f, 50f, 170f),
+            new Vector3(82f, 47f, 192f),
+            new Vector3(87.6f, 41f, 207f),   // вплотную к верёвке у вешалки, ниже ячеек: спрыгнуть вовремя — и схватиться
+            new Vector3(85f, 40f, 218f),
             new Vector3(80f, 32f, 230f),
             new Vector3(84f, 23f, 239f),
             new Vector3(87f, TableTop + 1.9f, 244f),
@@ -75,6 +76,7 @@ namespace HouseCreators.EditorTools
             pendant.transform.position += V(0, H - FitBounds(pendant, null).max.y, 0);
 
             ExactColliders(furniture);
+            DresserGear(Group(p, "DresserGear"), FitBounds(dresser, "dresser_dresser3"));
             BedRoute(Group(p, "BedRoute"), frame, FitBounds(bed, "doubleBed_blanket1"), FitBounds(nightstand, null), FitBounds(lamp, null), deskBox);
             var wardrobeDoor = Wardrobe(Group(p, "Wardrobe"), WardrobeX0, WardrobeZ0, WardrobeZ1, WardrobeH);
             SuctionGunOnTable(Group(p, "SuctionGun"), wardrobeDoor);

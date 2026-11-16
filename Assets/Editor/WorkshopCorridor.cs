@@ -250,7 +250,8 @@ namespace HouseCreators.EditorTools
             var runner = Box(p, "Rug_Runner", V(63, 0, D + 4), V(81, 0.15f, CorZ1 - 8), "RugRunner");
             Object.DestroyImmediate(runner.GetComponent<Collider>());
             // Настенная вешалка (планка с крючками, ~80 см) на восточной стене у двери во вторую комнату
-            PrefabAt(p, Nappin + "(Prb)CoatHanger.prefab", 10.6f, 180f, CorX1 - 1.3f, CorZ1 - 18, 40f, "CoatHanger");
+            var hanger = PrefabAt(p, Nappin + "(Prb)CoatHanger.prefab", 10.6f, 180f, CorX1 - 1.3f, CorZ1 - 18, 40f, "CoatHanger");
+            HangerGear(p, hanger);
         }
 
         // ================= Тумбочка для обуви =================
@@ -435,6 +436,8 @@ namespace HouseCreators.EditorTools
                 new Node("Под гирляндой", CorX0 + 1.2f, RailTop, 131.5f),
             });
             if (bedBranch != null) yield return ("Спальня: по кровати на тумбочку", bedBranch);
+            if (ratBranch != null) yield return ("Чердак: в крысиную дыру на комод", ratBranch);
+            if (dresserBranch != null) yield return ("Спальня: по книгам к ящику комода", dresserBranch);
             if (lampBranch != null) yield return ("Спальня: с провода к фонарику", lampBranch);
             yield return ("Полочка над дверью", new[]
             {

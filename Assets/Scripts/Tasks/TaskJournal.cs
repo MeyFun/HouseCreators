@@ -29,7 +29,13 @@ namespace HouseCreators
             BuildUI();
         }
 
-        void Start() => machine = FindFirstObjectByType<CapsuleMachine>();
+        GearMechanism mechanism;
+
+        void Start()
+        {
+            machine = FindFirstObjectByType<CapsuleMachine>();
+            mechanism = FindFirstObjectByType<GearMechanism>();
+        }
 
         public void Unlock() => Unlocked = true;
 
@@ -60,6 +66,12 @@ namespace HouseCreators
             goals.Add(($"Найти {total} батареек ({Mathf.Min(collected, total)}/{total})", collected >= total));
             goals.Add(($"Вставить их в пульт ({inBay}/{total})", inBay >= total));
             goals.Add(("Включить режим увеличения", grow));
+            // Пункт появляется, когда рычаг заклинило и крышку механизма отбросило
+            if (mechanism != null && mechanism.Opened)
+            {
+                int need = mechanism.emptyAxles.Length, have = need - mechanism.Missing;
+                goals.Add(($"Найти шестерёнки и починить механизм ({have}/{need})", mechanism.Complete));
+            }
             goals.Add(("Включить питание рычагом", powered));
             goals.Add(("Вернуться в капсулу и вырасти", finished));
             return goals;

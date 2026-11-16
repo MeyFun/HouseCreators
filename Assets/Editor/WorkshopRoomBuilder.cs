@@ -182,6 +182,7 @@ namespace HouseCreators.EditorTools
             BuildPlayer(Route[0].pos + Vector3.up * 0.05f, 135f);
             WorkshopNaming.Apply();
             AddPauseMenu();   // после переименования: имена внутри префаба меню не трогаем
+            BakeItemIcons();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             var scenes = EditorBuildSettings.scenes.ToList();
@@ -216,7 +217,7 @@ namespace HouseCreators.EditorTools
 
             // Потолок с люком и проёмом под светильник
             var ceiling = Group(p, "Ceiling");
-            SlabWithHoles(ceiling, "Ceiling", new Rect(T, T, W - 2 * T, D - 2 * T), H, AtticFloor, "Ceiling", Hatch, LampHousing);
+            SlabWithHoles(ceiling, "Ceiling", new Rect(T, T, W - 2 * T, D - 2 * T), H, AtticFloor, "Ceiling", Hatch, LampHousing, RatHole);
             // Пол корпуса светильника — матовое стекло; светятся только сами лампы-трубки внутри
             SlabWithHoles(ceiling, "LampDiffuser", LampHousing, H, AtticFloor, "DiffuserGlass", LampHole);
             // Стекло тоже на слое светильника: иначе его грани засвечивает лампа комнаты прямо под ним
@@ -235,7 +236,8 @@ namespace HouseCreators.EditorTools
         static void Attic(Transform p)
         {
             Box(p, "Roof", V(0, AtticRoof, 0), V(W, AtticRoof + 1, D), "AtticWood");
-            SlabWithHoles(p, "Boards", new Rect(T, T, W - 2 * T, D - 2 * T), AtticFloor, AtticFloor + 0.05f, "AtticBoards", Hatch, LampHousing);
+            SlabWithHoles(p, "Boards", new Rect(T, T, W - 2 * T, D - 2 * T), AtticFloor, AtticFloor + 0.05f, "AtticBoards", Hatch, LampHousing, RatHole);
+            RatHoleEdges(Group(p, "RatHole"));
 
             // Балки перекрытия вдоль Z
             foreach (var x in new[] { 29f, 44f, 59f, 89f, 104f, 119f, 134f })
@@ -311,6 +313,8 @@ namespace HouseCreators.EditorTools
             // Ковёр из Sci-Fi Office Pack, комод (декор) и стеллаж из наборов
             PrefabFit(p, Scifi + "Carpets and Floors/Carpet 11.prefab", 90f, V(73, 0, 15.75f), V(123, 0.25f, 46.25f), "Carpet");
             PrefabFit(p, Nappin + "(Prb)Dresser.prefab", -90f, V(2, 0, T), V(22, 15, 11.1f), "Dresser");
+            // Шестерёнка на комоде: сюда только сверху, через крысиную дыру в углу чердака
+            GearItem(p, "Gear_Dresser", V(RatHole.center.x, 15f, RatHole.center.y + 0.5f));
             PrefabFit(p, Scifi + "Shelf without Crates.prefab", 0f, V(T, 0, 55), V(16.5f, 35.5f, 97), "Rack");
             Sphere(p, "PaperBall_1", V(106, 1.6f, 52), 1.6f, "Paper");
             Sphere(p, "PaperBall_2", V(60, 1.3f, 60), 1.3f, "Paper");
@@ -388,6 +392,7 @@ namespace HouseCreators.EditorTools
             leverControl.displayName = "Рычаг питания капсулы";
             leverControl.machine = machine;
             leverControl.pivot = pivot;
+            leverControl.mechanism = GearCompartment(Group(p, "Gear_Compartment"));
 
             Box(p, "Mode_Label_Shrink", V(62.5f, 34, 23.5f), V(64, 34.05f, 25), "Plastic_Blue");
             Box(p, "Mode_Label_Grow", V(65, 34, 23.5f), V(66.5f, 34.05f, 25), "Plastic_Red");

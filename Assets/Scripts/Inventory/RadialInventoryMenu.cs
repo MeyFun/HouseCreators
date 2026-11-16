@@ -20,6 +20,7 @@ namespace HouseCreators
         GameObject root;
         RectTransform highlight;
         Text[] slotLabels;
+        Image[] slotIcons;
         Text centerLabel;
         Vector2 pointer;
         int selected = -1;
@@ -82,7 +83,12 @@ namespace HouseCreators
         {
             var stacks = inventory.Stacks;
             for (int i = 0; i < Sectors; i++)
-                slotLabels[i].text = i < stacks.Count ? stacks[i].displayName + "\n×" + stacks[i].items.Count : "";
+            {
+                bool has = i < stacks.Count;
+                slotLabels[i].text = has ? stacks[i].displayName + " ×" + stacks[i].items.Count : "";
+                slotIcons[i].sprite = has ? stacks[i].icon : null;
+                slotIcons[i].enabled = has && stacks[i].icon != null;
+            }
 
             highlight.gameObject.SetActive(selected >= 0);
             if (selected >= 0) highlight.localRotation = Quaternion.Euler(0f, 0f, SectorAngle * 0.5f - selected * SectorAngle);
@@ -119,6 +125,7 @@ namespace HouseCreators
 
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             slotLabels = new Text[Sectors];
+            slotIcons = new Image[Sectors];
             float labelRadius = radius * (1f + inner) * 0.5f;
             for (int i = 0; i < Sectors; i++)
             {
@@ -128,8 +135,13 @@ namespace HouseCreators
                 line.rectTransform.anchoredPosition = Polar(edge, labelRadius);
                 line.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -edge);
 
-                slotLabels[i] = NewText(root.transform, "Slot_" + i, font, 26, new Vector2(160, 70));
-                slotLabels[i].rectTransform.anchoredPosition = Polar(i * SectorAngle, labelRadius);
+                // Иконка предмета, под ней название и количество
+                var at = Polar(i * SectorAngle, labelRadius);
+                slotIcons[i] = NewImage(root.transform, "Icon_" + i, null, Color.white, new Vector2(78, 78));
+                slotIcons[i].rectTransform.anchoredPosition = at + new Vector2(0, 16);
+                slotIcons[i].preserveAspect = true;
+                slotLabels[i] = NewText(root.transform, "Slot_" + i, font, 19, new Vector2(170, 40));
+                slotLabels[i].rectTransform.anchoredPosition = at + new Vector2(0, -38);
             }
             centerLabel = NewText(root.transform, "Center", font, 24, new Vector2(radius * inner * 1.9f, 90));
         }

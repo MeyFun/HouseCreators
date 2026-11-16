@@ -11,6 +11,7 @@ namespace HouseCreators
         {
             public string id;
             public string displayName;
+            public Sprite icon;
             public readonly List<Pickup> items = new List<Pickup>();
         }
 
@@ -30,7 +31,7 @@ namespace HouseCreators
             if (stack == null)
             {
                 if (stacks.Count >= SlotCount) return false;
-                stack = new Stack { id = item.itemId, displayName = item.displayName };
+                stack = new Stack { id = item.itemId, displayName = item.displayName, icon = item.icon };
                 stacks.Add(stack);
             }
             stack.items.Add(item);
