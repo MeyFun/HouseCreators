@@ -9,7 +9,7 @@ namespace HouseCreators
     // Пока меню открыто, камера не вращается: мышь двигает указатель выбора.
     public class RadialInventoryMenu : MonoBehaviour
     {
-        public float radius = 230f;     // внешний радиус кольца, пиксели при 1080p
+        public float radius = 240f;    // внешний радиус кольца, пиксели при 1080p
         public float deadZone = 45f;    // указатель ближе к центру — ничего не выбрано
 
         const int Sectors = PlayerInventory.SlotCount;
@@ -20,6 +20,7 @@ namespace HouseCreators
         GameObject root;
         RectTransform highlight;
         Text[] slotLabels;
+        Text[] slotCounts;
         Image[] slotIcons;
         Text centerLabel;
         Vector2 pointer;
@@ -85,7 +86,8 @@ namespace HouseCreators
             for (int i = 0; i < Sectors; i++)
             {
                 bool has = i < stacks.Count;
-                slotLabels[i].text = has ? stacks[i].displayName + " ×" + stacks[i].items.Count : "";
+                slotLabels[i].text = has ? stacks[i].displayName : "";
+                slotCounts[i].text = has ? "×" + stacks[i].items.Count : "";
                 slotIcons[i].sprite = has ? stacks[i].icon : null;
                 slotIcons[i].enabled = has && stacks[i].icon != null;
             }
@@ -125,6 +127,7 @@ namespace HouseCreators
 
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             slotLabels = new Text[Sectors];
+            slotCounts = new Text[Sectors];
             slotIcons = new Image[Sectors];
             float labelRadius = radius * (1f + inner) * 0.5f;
             for (int i = 0; i < Sectors; i++)
@@ -135,13 +138,25 @@ namespace HouseCreators
                 line.rectTransform.anchoredPosition = Polar(edge, labelRadius);
                 line.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -edge);
 
-                // Иконка предмета, под ней название и количество
+                // Иконка предмета, количество в её углу, под ней название
                 var at = Polar(i * SectorAngle, labelRadius);
-                slotIcons[i] = NewImage(root.transform, "Icon_" + i, null, Color.white, new Vector2(78, 78));
-                slotIcons[i].rectTransform.anchoredPosition = at + new Vector2(0, 16);
+                slotIcons[i] = NewImage(root.transform, "Icon_" + i, null, Color.white, new Vector2(64, 64));
+                slotIcons[i].rectTransform.anchoredPosition = at + new Vector2(0, 20);
                 slotIcons[i].preserveAspect = true;
-                slotLabels[i] = NewText(root.transform, "Slot_" + i, font, 19, new Vector2(170, 40));
-                slotLabels[i].rectTransform.anchoredPosition = at + new Vector2(0, -38);
+
+                slotCounts[i] = NewText(root.transform, "Count_" + i, font, 18, new Vector2(50, 24));
+                slotCounts[i].rectTransform.anchoredPosition = at + new Vector2(32, -4);
+                slotCounts[i].alignment = TextAnchor.MiddleLeft;
+                slotCounts[i].fontStyle = FontStyle.Bold;
+                slotCounts[i].gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+
+                // Сектор узкий (~135 px): длинное название переносится на 2 строки и при нужде уменьшается
+                slotLabels[i] = NewText(root.transform, "Slot_" + i, font, 18, new Vector2(124, 40));
+                slotLabels[i].rectTransform.anchoredPosition = at + new Vector2(0, -34);
+                slotLabels[i].lineSpacing = 0.9f;
+                slotLabels[i].resizeTextForBestFit = true;
+                slotLabels[i].resizeTextMinSize = 12;
+                slotLabels[i].resizeTextMaxSize = 18;
             }
             centerLabel = NewText(root.transform, "Center", font, 24, new Vector2(radius * inner * 1.9f, 90));
         }
