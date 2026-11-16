@@ -42,6 +42,7 @@ namespace HouseCreators
         [Header("Лазание по шнуркам (ClimbRope)")]
         public float climbSpeed = 2.5f;
         public float climbDrain = 0.8f;      // выносливость в секунду подъёма
+        public float hangDrain = 0.3f;       // выносливость в секунду, пока висим или спускаемся
         public float slideSpeed = 3f;        // без сил игрок съезжает вниз
         public bool IsClimbing => rope != null;
         // Едет на бумажном самолётике (PaperPlane): управления и коллайдера нет, позицию задаёт самолётик
@@ -181,13 +182,14 @@ namespace HouseCreators
             }
         }
 
-        // Висим на шнурке: тянемся к его оси, W/S — вверх/вниз, подъём тратит выносливость.
-        // Без сил — съезжаем. Наверху шагаем на полку, внизу (коснулись опоры) — отпускаем.
+        // Висим на шнурке: тянемся к его оси, W/S — вверх/вниз. Подъём тратит выносливость быстро,
+        // просто вис и спуск — медленно. Без сил — съезжаем (пока съезжаем, силы копятся).
+        // Наверху шагаем на полку, внизу (коснулись опоры) — отпускаем.
         void Climb(Vector2 input)
         {
             bool tired = stamina != null && stamina.Exhausted;
             float v = tired ? -slideSpeed : input.y * climbSpeed;
-            if (v > 0f && stamina != null) stamina.Drain(climbDrain * Time.deltaTime);
+            if (stamina != null && !tired) stamina.Drain((v > 0f ? climbDrain : hangDrain) * Time.deltaTime);
 
             Vector3 toAxis = rope.transform.position - transform.position;
             toAxis.y = 0f;
