@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Events;
@@ -136,10 +136,10 @@ namespace HouseCreators.EditorTools
 
         static readonly (string id, string title, string category, string about, string priceKey, float price)[] ShopGoods =
         {
-            ("dlc_kitchen", "DLC «Кухня»", "КОНТЕНТ", "Новая комната и гонка на машинке. Откроется в обновлении", "priceDlc", 149),
-            ("blueprint", "Листок задач «Чертёж»", "КОСМЕТИКА", "Голубая бумага листка целей", "priceSkin", 79),
+            ("dlc_kitchen", "DLC «Кухня»", "КОНТЕНТ", "Новая комната и гонка на машинке. Скоро — в обновлении", "priceDlc", 149),
+            ("blueprint", "Листок задач «Чертёж»", "КОСМЕТИКА", "Синяя чертёжная бумага листка целей с белыми надписями", "priceSkin", 79),
             ("neon", "Подсветка капсулы «Неон»", "КОСМЕТИКА", "Фиолетовая и розовая подсветка платформы", "priceGlow", 49),
-            ("ost", "Саундтрек", "КОСМЕТИКА", "Музыка игры отдельно", "priceOst", 99),
+            ("ost", "Саундтрек", "КОСМЕТИКА", "Музыка и звуки игры — в папке SoundTracks рядом с exe", "priceOst", 99),
         };
 
         static void ShopScreen(Transform s)

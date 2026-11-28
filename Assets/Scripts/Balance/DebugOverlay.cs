@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace HouseCreators
@@ -25,7 +25,7 @@ namespace HouseCreators
             machine = FindFirstObjectByType<CapsuleMachine>();
             mechanism = FindFirstObjectByType<GearMechanism>();
             gumball = FindFirstObjectByType<GumballMachine>();
-            totalItems = FindObjectsByType<Pickup>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
+            totalItems = AchievementTracker.FindableItems();
         }
 
         void Update()

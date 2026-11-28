@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace HouseCreators
@@ -28,6 +28,7 @@ namespace HouseCreators
         {
             BalanceConfig.Reload();
             if (note != null) note.text = "Заглушка: настоящей оплаты нет, покупка только запоминается";
+            if (Owned("ost")) Soundtrack.Install();   // папку SoundTracks удалили вручную — вернуть
             Refresh();
         }
 
@@ -36,23 +37,29 @@ namespace HouseCreators
             foreach (var item in items)
             {
                 float rub = BalanceConfig.Get(item.priceKey, item.defaultPrice);
-                bool owned = Owned(item.id);
+                bool owned = Owned(item.id), soon = ComingSoon(item.id);
                 item.price.text = $"{rub:0} ₽";
-                item.buyLabel.text = owned ? "КУПЛЕНО" : "КУПИТЬ";
-                item.buy.interactable = !owned;
+                item.buyLabel.text = soon ? "СКОРО" : owned ? "КУПЛЕНО" : "КУПИТЬ";
+                item.buy.interactable = !owned && !soon;
             }
         }
 
         public void Buy(int index)
         {
             var item = items[index];
+            if (ComingSoon(item.id)) return;
             PlayerPrefs.SetInt("shop_" + item.id, 1);
             PlayerPrefs.Save();
             PlayStats.Log($"Купил в магазине «{ItemTitle(item.id)}» (заглушка, без оплаты)");
+            string extra = "";
+            if (item.id == "ost") extra = Soundtrack.Install() ? "\nМузыка и звуки — в папке SoundTracks рядом с игрой" : "\nНе удалось создать папку SoundTracks";
             if (note != null)
-                note.text = $"Куплено (заглушка, списано 0 ₽ вместо {BalanceConfig.Get(item.priceKey, item.defaultPrice):0} ₽)";
+                note.text = $"Куплено (заглушка, списано 0 ₽ вместо {BalanceConfig.Get(item.priceKey, item.defaultPrice):0} ₽){extra}";
             Refresh();
         }
+
+        // DLC ещё не сделано: кнопка покупки неактивна
+        static bool ComingSoon(string id) => id == "dlc_kitchen";
 
         static string ItemTitle(string id) => id switch
         {
@@ -68,6 +75,8 @@ namespace HouseCreators
         {
             foreach (var item in items) PlayerPrefs.DeleteKey("shop_" + item.id);
             PlayerPrefs.Save();
+            Soundtrack.Remove();   // листок и неон возвращаются сами: покупки проверяются при загрузке уровня
+            PlayStats.Log("Сбросил покупки в магазине");
             if (note != null) note.text = "Покупки сброшены";
             Refresh();
         }

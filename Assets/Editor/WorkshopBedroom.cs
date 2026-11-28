@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -77,6 +77,7 @@ namespace HouseCreators.EditorTools
 
             ExactColliders(furniture);
             DresserGear(Group(p, "DresserGear"), FitBounds(dresser, "dresser_dresser3"));
+            MiddleDrawerExit(Group(p, "MiddleDrawerExit"), FitBounds(dresser, "dresser_dresser2"));
             BedRoute(Group(p, "BedRoute"), frame, FitBounds(bed, "doubleBed_blanket1"), FitBounds(nightstand, null), FitBounds(lamp, null), deskBox);
             var wardrobeDoor = Wardrobe(Group(p, "Wardrobe"), WardrobeX0, WardrobeZ0, WardrobeZ1, WardrobeH);
             SuctionGunOnTable(Group(p, "SuctionGun"), wardrobeDoor);

@@ -37,6 +37,7 @@ namespace HouseCreators
         public Vector3 ratPosition;           // где лежит пойманная крыса
         public Quaternion ratRotation;
         public bool gapDone;
+        public bool pultRopeDown;             // верёвка от пульта спущена до пола
         public int gumballGiven;
         public int flashlightOnSpot = -1;
         public bool[] recipesCrafted;

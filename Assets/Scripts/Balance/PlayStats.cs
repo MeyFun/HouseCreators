@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -31,6 +31,7 @@ namespace HouseCreators
             levelStart = -1f;
             finished = false;
             lines = 0;
+            lastText = null;
             once.Clear();
 
             // Рядом с exe: Application.dataPath — это папка <Игра>_Data (в редакторе — Assets), берём её родителя
@@ -62,9 +63,17 @@ namespace HouseCreators
         public static void Log(string text)
         {
             if (path == null || finished) return;
+            // Одно и то же действие дважды за полсекунды — дубль от двух вызовов (например, «Взял в руки»)
+            float now = Time.realtimeSinceStartup;
+            if (text == lastText && now - lastTime < 0.5f) return;
+            lastText = text;
+            lastTime = now;
             FlushSettings();
             Append(Line(text));
         }
+
+        static string lastText;
+        static float lastTime;
 
         static string Line(string text)
         {
@@ -80,6 +89,8 @@ namespace HouseCreators
         public static void Setting(string name, string value)
         {
             if (path == null || finished) return;
+            // Взялся за другой ползунок — предыдущий уже отпустили, его строку пишем сразу (порядок по времени)
+            if (pendingSettings.Count > 0 && !pendingSettings.ContainsKey(name)) FlushSettings();
             pendingSettings[name] = Line($"Изменил настройку «{name}»: {value}");
         }
 
@@ -191,17 +202,19 @@ namespace HouseCreators
         static string TitleCase(string upper) =>
             upper.Length == 0 ? upper : upper.Substring(0, 1) + upper.Substring(1).ToLowerInvariant();
 
-        // Верёвки в сцене названы транслитом (WorkshopNaming) — для статистики по-русски
-        public static string RopeName(string objectName)
+        // Верёвки в сцене названы транслитом (WorkshopNaming) — для статистики по-русски.
+        // onTop: «долез до верха по шарфу» (дательный), иначе «схватился за шарф» (винительный)
+        public static string RopeName(string objectName, bool onTop = false)
         {
-            if (objectName.StartsWith("Sharf")) return "шарф";
-            if (objectName.StartsWith("Girlyanda")) return "гирлянду";
-            if (objectName.StartsWith("Shnurok")) return "шнурок в тумбочке";
-            if (objectName.StartsWith("Remen")) return "ремешок сумки";
-            if (objectName.StartsWith("Odeyalo")) return "плед на кровати";
-            if (objectName.StartsWith("Cable")) return "провод зарядки";
-            if (objectName.StartsWith("Veryovka")) return "верёвку вешалки";
-            return "верёвку";
+            if (objectName.StartsWith("Sharf")) return onTop ? "шарфу" : "шарф";
+            if (objectName.StartsWith("Girlyanda")) return onTop ? "гирлянде" : "гирлянду";
+            if (objectName.StartsWith("Shnurok")) return onTop ? "шнурку в тумбочке" : "шнурок в тумбочке";
+            if (objectName.StartsWith("Remen")) return onTop ? "ремешку сумки" : "ремешок сумки";
+            if (objectName.StartsWith("Odeyalo")) return onTop ? "пледу на кровати" : "плед на кровати";
+            if (objectName.StartsWith("Cable")) return onTop ? "проводу зарядки" : "провод зарядки";
+            if (objectName.StartsWith("Veryovka")) return onTop ? "верёвке вешалки" : "верёвку вешалки";
+            if (objectName.StartsWith("PultRope")) return onTop ? "верёвке у пульта" : "верёвку у пульта";
+            return onTop ? "верёвке" : "верёвку";
         }
 
         public static string ClockFromLevelStart() => InLevel ? Duration(Time.realtimeSinceStartup - levelStart) : "";

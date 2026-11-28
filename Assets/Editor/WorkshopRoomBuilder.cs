@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEditor;
@@ -410,12 +410,16 @@ namespace HouseCreators.EditorTools
             leverControl.pivot = pivot;
             leverControl.mechanism = GearCompartment(Group(p, "Gear_Compartment"));
 
-            Box(p, "Mode_Label_Shrink", V(62.5f, 34, 23.5f), V(64, 34.05f, 25), "Plastic_Blue");
-            Box(p, "Mode_Label_Grow", V(65, 34, 23.5f), V(66.5f, 34.05f, 25), "Plastic_Red");
+            var shrinkLabel = Box(p, "Mode_Label_Shrink", V(62.5f, 34, 23.5f), V(64, 34.05f, 25), "Plastic_Blue");
+            var growLabel = Box(p, "Mode_Label_Grow", V(65, 34, 23.5f), V(66.5f, 34.05f, 25), "Plastic_Red");
             Cyl(p, "BigButton_Base", V(72, 34, 21), 2f, 0.4f, "MetalDark");
             var button = Cyl(p, "BigButton", V(72, 34.4f, 21), 1.5f, 0.6f, "Button").AddComponent<ConsoleButton>();
             button.displayName = "Кнопка режима капсулы";
             button.machine = machine;
+            button.shrinkLabel = shrinkLabel.GetComponent<Renderer>();
+            button.growLabel = growLabel.GetComponent<Renderer>();
+
+            PultRope(p);
 
             // Отсек питания на уступе 34 за кнопкой: 5 гнёзд, батарейки ложатся вдоль Z
             var bay = Group(p, "Battery_Bay");
@@ -435,6 +439,29 @@ namespace HouseCreators.EditorTools
 
             // Первая батарейка — рядом с кнопкой
             Battery(p, "Battery", V(74, 34 + BatteryRadius, 24.6f), V(0, 0, 90));
+        }
+
+        // Моток верёвки на западном краю панели 34. Сброшенная верёвка висит перед передним краем панели
+        // (z 18) до пола: игрок висит с юга и наверху шагает на панель (+Z)
+        static void PultRope(Transform p)
+        {
+            // Моток: три витка разного радиуса, верхний — интерактивный
+            Cyl(p, "PultRope_Coil_Base", V(62.2f, 34, 19.6f), 1.1f, 0.35f, "Jute");
+            var coil = Cyl(p, "PultRope_Coil", V(62.2f, 34.35f, 19.6f), 0.85f, 0.4f, "Jute");
+            p.Find("PultRope_Coil_Base").SetParent(coil.transform, true);
+            var drop = coil.AddComponent<RopeDrop>();
+            drop.displayName = "Моток верёвки";
+            drop.coil = coil;
+            var hanging = Group(p, "PultRope_Hanging");
+            Rope(hanging, "PultRope", V(62.2f, 1.2f, 17.4f), V(62.2f, 34.3f, 17.4f), "Jute", 34f, V(0, 0, 1), 2.2f, V(2.4f, 0f, 2.4f));
+            var line = hanging.Find("PultRope");
+            line.localScale = Vector3.Scale(line.localScale, V(1.8f, 1f, 1.8f));   // толще шнурков — заметна издалека
+            // Узлы через каждые 2.5: видно, что по такой верёвке лезть легко
+            for (float y = 2.5f; y < 33.5f; y += 2.5f)
+                Object.DestroyImmediate(Sphere(hanging, "Knot", V(62.2f, y, 17.4f), 0.42f, "Jute").GetComponent<Collider>());
+            hanging.GetComponentInChildren<ClimbRope>().staminaFactor = 0f;
+            hanging.gameObject.SetActive(false);
+            drop.rope = hanging.gameObject;
         }
 
         // Верстак в блочном стиле: куб с пиксельной текстурой (атлас 48×16: верх | бок | перед, перед смотрит в комнату −X)
@@ -487,7 +514,10 @@ namespace HouseCreators.EditorTools
         {
             var note = Box(p, "TaskNote", V(44, 0, 29.5f), V(47, 0.06f, 33.5f), "PaperGrid");
             note.transform.rotation = Quaternion.Euler(0, 20, 0);
-            note.AddComponent<TaskNote>().displayName = "Листок в клетку";
+            var task = note.AddComponent<TaskNote>();
+            task.displayName = "Листок в клетку";
+            // Тёплый мерцающий свет над листком — первое, что видно при выходе из капсулы
+            task.glow = PointLight(note.transform, "TaskNote_Glow", V(45.5f, 3f, 31.5f), new Color(1f, 0.85f, 0.45f), 9f, 40f);
         }
 
         // Две головоломки на батарейки (крафт на верстаке):
@@ -703,7 +733,11 @@ namespace HouseCreators.EditorTools
 
             // Офисное кресло из Sci-Fi Office Pack, сиденьем к ящику с инструментами (спинка на юге).
             // Сиденье — ступень маршрута, его точную высоту берём лучом после установки.
-            PrefabAt(p, Scifi + "Chairs and Stools/Office Chair.prefab", 24f, 180f, 88, 16, 0f, "R8_OfficeChair");
+            var chair = PrefabAt(p, Scifi + "Chairs and Stools/Office Chair.prefab", 24f, 180f, 88, 16, 0f, "R8_OfficeChair");
+            // Газлифт опущен: кресло чуть ниже (сиденье ~12 вместо 13.2) — с ящика 10.5 видно, что запрыгнуть можно
+            var scale = chair.transform.localScale;
+            chair.transform.localScale = new Vector3(scale.x, scale.y * 0.91f, scale.z);
+            Physics.SyncTransforms();
             SetNodeY("Сиденье кресла", SurfaceY(84, 23, 30));
             BookStack(p, "R8_Books_13.5", V(89, 0, 30), 18, 6f, 6f);
 
@@ -893,6 +927,18 @@ namespace HouseCreators.EditorTools
         {
             bool main = RunBot(Route, "Маршрут");
             bool branch = RunBot(RadiatorBranch(), "Ветка к батарее отопления");
+            // Спущенная верёвка у пульта: от капсулы до её низа и с её верха к кнопке (лазанье бот не проверяет)
+            branch &= RunBot(new[]
+            {
+                new Node("Дверь капсулы", 39, 1.5f, 33),
+                new Node("Пол", 46, 0, 24),
+                new Node("Под верёвкой у пульта", 62.2f, 0, 16.6f),
+            }, "К верёвке у пульта");
+            branch &= RunBot(new[]
+            {
+                new Node("Вылез по верёвке на панель", 62.2f, 34f, 19.8f),
+                new Node("К кнопке", 70, 34f, 21.5f),
+            }, "С верёвки к кнопке");
             bool corridor = true;
             foreach (var (title, nodes) in CorridorBranches()) corridor &= RunBot(nodes, title);
             return main && branch && corridor;
@@ -1441,6 +1487,7 @@ namespace HouseCreators.EditorTools
             Mat("Dust", new Color(0.55f, 0.55f, 0.55f), 0f, 0f);
             Mat("WindowSky", new Color(0.6f, 0.8f, 1f), 0f, 0.9f, new Color(0.55f, 0.75f, 1f) * 1.4f);
             Mat("Curtain", new Color(0.75f, 0.3f, 0.25f), 0f, 0.1f);
+            Mat("Jute", new Color(0.62f, 0.46f, 0.26f), 0f, 0.1f);
             Mat("Radiator", new Color(0.9f, 0.9f, 0.88f), 0.3f, 0.5f);
             Mat("DoorWood", new Color(0.45f, 0.3f, 0.2f), 0f, 0.35f);
             Mat("DoorWoodDark", new Color(0.38f, 0.25f, 0.16f), 0f, 0.35f);

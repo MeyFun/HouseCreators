@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -58,13 +58,24 @@ namespace HouseCreators
             nextCheck = Time.time + 0.25f;
 
             int zone = Nearest(player.position);
-            if (zone < 0 || zone == Current) return;
+            if (zone < 0 || zone == Current) { candidate = -1; return; }
+            // На границе двух зон ближайшая точка маршрута скачет туда-сюда: зону меняем,
+            // только если игрок пробыл в новой хотя бы секунду (первую зону — сразу)
+            if (Current >= 0)
+            {
+                if (zone != candidate) { candidate = zone; candidateSince = Time.time; return; }
+                if (Time.time - candidateSince < 1f) return;
+            }
+            candidate = -1;
             Current = zone;
             CurrentTime = 0f;
             visits[zone]++;
             timeline.Add($"{Clock()};{zoneNames[zone]};вход");
             PlayStats.Log($"Перешёл в зону «{zoneNames[zone]}»");
         }
+
+        int candidate = -1;
+        float candidateSince;
 
         int Nearest(Vector3 at)
         {

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -136,6 +136,8 @@ namespace HouseCreators
             if (rat != null && !rat.Alive) { data.ratPosition = rat.transform.position; data.ratRotation = rat.transform.rotation; }
             var gap = FindFirstObjectByType<MagnetGap>();
             if (gap != null) data.gapDone = gap.Done;
+            var pultRope = FindFirstObjectByType<RopeDrop>();
+            if (pultRope != null) data.pultRopeDown = pultRope.Dropped;
             var gumball = FindFirstObjectByType<GumballMachine>();
             if (gumball != null) data.gumballGiven = gumball.Given;
             var spot = FindFirstObjectByType<FlashlightSpot>();
@@ -190,6 +192,7 @@ namespace HouseCreators
                 FindFirstObjectByType<Rat>()?.RestoreDead(data.ratPosition, data.ratRotation);
             }
             if (data.gapDone) FindFirstObjectByType<MagnetGap>()?.RestoreDone();
+            if (data.pultRopeDown) FindFirstObjectByType<RopeDrop>()?.Drop();
             FindFirstObjectByType<GumballMachine>()?.RestoreGiven(data.gumballGiven);
 
             // Предметы в мире: включены ли и где лежат (призы автомата выкатились, подобранные спрятаны)
@@ -216,7 +219,7 @@ namespace HouseCreators
 
             if (data.journalUnlocked)
             {
-                GetComponent<TaskJournal>()?.Unlock();
+                GetComponent<TaskJournal>()?.Unlock(true);
                 var note = FindFirstObjectByType<TaskNote>();
                 if (note != null) Destroy(note.gameObject);
             }

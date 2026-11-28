@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace HouseCreators.EditorTools
@@ -475,6 +475,7 @@ namespace HouseCreators.EditorTools
             if (bedBranch != null) yield return ("Спальня: по кровати на тумбочку", bedBranch);
             if (ratBranch != null) yield return ("Чердак: в крысиную дыру на комод", ratBranch);
             if (dresserBranch != null) yield return ("Спальня: по книгам к ящику комода", dresserBranch);
+            if (middleDrawerBranch != null) yield return ("Спальня: выбраться из среднего ящика комода", middleDrawerBranch);
             if (lampBranch != null) yield return ("Спальня: с провода к фонарику", lampBranch);
             yield return ("Полочка над дверью", new[]
             {

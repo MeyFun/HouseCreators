@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace HouseCreators
 {
@@ -12,6 +12,7 @@ namespace HouseCreators
         public float topY;                          // высота полки наверху (куда встают ноги)
         public Vector3 exitDirection = Vector3.forward;
         public float exitDistance = 2f;             // насколько шагнуть от оси на полку
+        public float staminaFactor = 1f;            // 0 — верёвка с узлами: висеть и лезть можно без устали
 
         BoxCollider box;
 

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -15,7 +15,7 @@ namespace HouseCreators.EditorTools
         // Дыра, прогрызенная крысой в углу чердака прямо над комодом мастерской (x 10–14, z 2.5–6)
         static readonly Rect RatHole = new Rect(10f, 2.5f, 4f, 3.5f);
 
-        static Node[] ratBranch, dresserBranch;
+        static Node[] ratBranch, dresserBranch, middleDrawerBranch;
 
         // ================= Крыса на чердаке =================
         // Модель — серая крыса из бесплатного пакета Overaction (CC0, Assets/RatPack): одна сетка без скелета,
@@ -271,6 +271,24 @@ namespace HouseCreators.EditorTools
             steps.Add(new Node("Через край в ящик", drawer.max.x - 18f, inside, inner, jump: true));
             steps.Add(new Node("К шестерёнке", drawer.center.x + 1.2f, inside, inner));
             dresserBranch = steps.ToArray();
+        }
+
+        // Средний ящик комода тоже выдвинут: в щель над ним можно провалиться, а с его дна (9.4) до края (13.7)
+        // не допрыгнуть. Коробочка у западной стенки — ступенька: с неё прыжком через край в нижний ящик
+        static void MiddleDrawerExit(Transform p, Bounds drawer)
+        {
+            float floor = drawer.min.y + 0.2f, front = drawer.max.z;
+            Physics.SyncTransforms();
+            Physics.Raycast(V(drawer.center.x, drawer.center.y, front + 5f), Vector3.back, out var faceHit, 20f);
+            float face = faceHit.point.z;                       // внутренняя сторона передней стенки
+            Box(p, "Box_Step", V(drawer.min.x + 1.2f, floor, face - 4.2f), V(drawer.min.x + 4.2f, floor + 2f, face - 0.6f), "Socks");
+            Debug.Log($"[Workshop] Средний ящик: дно {floor:0.0}, край {drawer.max.y:0.0}, передняя стенка z {face:0.0}");
+            middleDrawerBranch = new[]
+            {
+                new Node("Дно среднего ящика", drawer.center.x, floor, face - 2.5f),
+                new Node("Коробочка в ящике", drawer.min.x + 2.7f, floor + 2f, face - 1.4f, jump: true),
+                new Node("Через край в нижний ящик", drawer.min.x + 6f, drawer.min.y - 3.8f, face + 0.65f, jump: true),
+            };
         }
     }
 }

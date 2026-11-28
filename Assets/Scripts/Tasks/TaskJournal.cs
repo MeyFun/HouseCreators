@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,6 +14,10 @@ namespace HouseCreators
     public class TaskJournal : MonoBehaviour
     {
         public Sprite paper;
+
+        bool blueprint;
+        Color Ink => blueprint ? new Color(0.97f, 0.98f, 1f) : new Color(0.12f, 0.12f, 0.16f);
+        Color InkDone => blueprint ? new Color(0.68f, 0.78f, 0.95f) : new Color(0.45f, 0.45f, 0.48f);
         public float slideSpeed = 6f;
 
         public bool Unlocked { get; private set; }
@@ -67,16 +71,26 @@ namespace HouseCreators
                 bool done = visible && goals[i].done();
                 if (i >= statsState.Count) { statsState.Add((false, false)); }
                 var (wasVisible, wasDone) = statsState[i];
-                if (Unlocked)
+                if (Unlocked && !statsSilent)
                 {
-                    if (visible && !wasVisible) PlayStats.Log($"В листке задач появился пункт «{goals[i].text()}»");
-                    if (done && !wasDone) PlayStats.Log($"Выполнен пункт листка задач «{goals[i].text()}»");
+                    bool appeared = visible && !wasVisible, completed = done && !wasDone;
+                    if (appeared && completed) PlayStats.Log($"В листке задач появился уже выполненный пункт «{goals[i].text()}»");
+                    else if (appeared) PlayStats.Log($"В листке задач появился пункт «{goals[i].text()}»");
+                    else if (completed) PlayStats.Log($"Выполнен пункт листка задач «{goals[i].text()}»");
                 }
                 statsState[i] = (visible || wasVisible, done || wasDone);
             }
+            statsSilent = false;
         }
 
-        public void Unlock() => Unlocked = true;
+        // silent — листок вернули из сохранения: уже открытые пункты не пишем в статистику как новые
+        public void Unlock(bool silent = false)
+        {
+            Unlocked = true;
+            if (silent) { statsSilent = true; nextStatsCheck = 0f; }
+        }
+
+        bool statsSilent;
 
         void Update()
         {
@@ -234,7 +248,7 @@ namespace HouseCreators
                 line.resizeTextMaxSize = line.fontSize;
                 line.rectTransform.anchoredPosition = new Vector2(sub ? 84 : 50, y);
                 line.rectTransform.sizeDelta = new Vector2(sub ? 416 : 434, sub ? SubStep : TopStep);
-                line.color = done ? new Color(0.45f, 0.45f, 0.48f) : new Color(0.12f, 0.12f, 0.16f);
+                line.color = done ? InkDone : Ink;
                 // Зачёркивание по длине текста
                 strikes[i].gameObject.SetActive(done);
                 strikes[i].rectTransform.anchoredPosition = new Vector2(0, -(sub ? SubStep : TopStep) * 0.5f + 1f);   // по середине строки
@@ -265,8 +279,10 @@ namespace HouseCreators
             sheet.localRotation = Quaternion.Euler(0, 0, -2f);
             var image = sheetGo.GetComponent<Image>();
             image.sprite = paper;
-            // Косметика из магазина: листок «Чертёж» — голубоватая бумага, как калька чертежа
-            if (ShopMenu.Owned("blueprint")) image.color = new Color(0.72f, 0.84f, 1f);
+            // Косметика из магазина: листок «Чертёж» — синяя чертёжная бумага с белыми надписями.
+            // Покупка проверяется при загрузке уровня, сброс покупок в меню возвращает белый листок
+            blueprint = ShopMenu.Owned("blueprint");
+            if (blueprint) image.color = new Color(0.22f, 0.42f, 0.85f);
             image.raycastTarget = false;
             var shadow = sheetGo.GetComponent<Shadow>();
             shadow.effectColor = new Color(0, 0, 0, 0.45f);
@@ -274,10 +290,10 @@ namespace HouseCreators
 
             title = NewText(sheet, "ЦЕЛИ", 50, TextAnchor.UpperCenter, new Vector2(0, -32), new Vector2(480, 70));
             title.fontStyle = FontStyle.Bold;
-            title.color = new Color(0.12f, 0.12f, 0.16f);
+            title.color = Ink;
 
             footer = NewText(sheet, "", 20, TextAnchor.LowerCenter, new Vector2(0, -(SheetHeight - 58)), new Vector2(480, 36));
-            footer.color = new Color(0.3f, 0.3f, 0.36f);
+            footer.color = blueprint ? new Color(0.8f, 0.88f, 1f) : new Color(0.3f, 0.3f, 0.36f);
 
             for (int i = 0; i < MaxLines; i++)
             {
@@ -293,7 +309,7 @@ namespace HouseCreators
                 var rt = strike.GetComponent<RectTransform>();
                 rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
                 var img = strike.GetComponent<Image>();
-                img.color = new Color(0.15f, 0.2f, 0.55f, 0.85f);   // «чернилами»
+                img.color = blueprint ? new Color(1f, 1f, 1f, 0.85f) : new Color(0.15f, 0.2f, 0.55f, 0.85f);   // «чернилами» / мелом по чертежу
                 img.raycastTarget = false;
                 strikes.Add(img);
             }

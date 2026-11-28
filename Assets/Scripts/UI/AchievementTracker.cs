@@ -1,3 +1,4 @@
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -43,7 +44,20 @@ namespace HouseCreators
             inventory = GetComponent<PlayerInventory>();
             controller = GetComponent<TinyPlayerController>();
             machine = FindFirstObjectByType<CapsuleMachine>();
-            totalItems = FindObjectsByType<Pickup>(FindObjectsSortMode.None).Length;
+            totalItems = FindableItems();
+        }
+
+        // Сколько предметов можно найти на уровне: и спрятанные (шестерёнки, призы автомата), но без
+        // результатов крафта — их не находят, а собирают на верстаке
+        public static int FindableItems()
+        {
+            var crafted = new HashSet<Pickup>();
+            foreach (var bench in FindObjectsByType<Workbench>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var r in bench.recipes) if (r.result != null) crafted.Add(r.result);
+            int n = 0;
+            foreach (var p in FindObjectsByType<Pickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (!crafted.Contains(p)) n++;
+            return n;
         }
 
         void Update()

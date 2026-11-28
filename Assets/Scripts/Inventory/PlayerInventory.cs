@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace HouseCreators
@@ -50,10 +50,11 @@ namespace HouseCreators
             stack.items.Add(item);
             Stow(item);
             everHad.Add(item.itemId);
+            bool firstTime = !item.Collected;   // фонарик со своей подставки и т. п. второй раз не считаем
             item.Collected = true;
             if (countAsCollected)
             {
-                CollectedTotal++;
+                if (firstTime) CollectedTotal++;
                 PlayStats.Log($"Подобрал предмет «{item.displayName}»");
             }
             return true;

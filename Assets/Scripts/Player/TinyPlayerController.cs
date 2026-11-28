@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace HouseCreators
@@ -74,6 +74,8 @@ namespace HouseCreators
         Quaternion spawnRotation;
         float pitch;
         ClimbRope rope;
+        ClimbRope toppedRope;                // последний шнурок, по которому долезли до верха,
+        float toppedUntil;                   // и до какого времени за него не цепляемся
         float regrabAt;                      // после прыжка со шнурка не цепляемся за него снова сразу же
 
         void Awake()
@@ -184,6 +186,9 @@ namespace HouseCreators
             {
                 var found = hit.GetComponent<ClimbRope>();
                 if (found == null || feet.y + handReach < found.BottomY) continue;   // руками не достать до конца шнурка
+                // Только что вылезли по этому шнурку и сходим с полки (W зажата) — не цепляемся, иначе
+                // зажатая W снова поднимет наверх и игрок застрянет в петле «схватился — долез»
+                if (found == toppedRope && Time.time < toppedUntil) continue;
                 rope = found;
                 PlayStats.Log($"Схватился за {PlayStats.RopeName(found.name)}");
                 velocity = Vector3.zero;
@@ -199,7 +204,7 @@ namespace HouseCreators
             bool tired = stamina != null && stamina.Exhausted;
             float v = tired ? -slideSpeed : input.y * climbSpeed;
             // Drain(0) при сползании не тратит запас, но отмечает нагрузку — регенерация не начинается
-            if (stamina != null) stamina.Drain(tired ? 0f : (v > 0f ? climbDrain : hangDrain) * Time.deltaTime);
+            if (stamina != null) stamina.Drain(tired ? 0f : (v > 0f ? climbDrain : hangDrain) * rope.staminaFactor * Time.deltaTime);
 
             // Точка виса — перед шнурком, с противоположной от полки стороны
             Vector3 exit = rope.exitDirection;
@@ -222,7 +227,9 @@ namespace HouseCreators
             }
             else if (transform.position.y >= rope.topY + 0.05f)
             {
-                PlayStats.Log($"Долез до верха: {PlayStats.RopeName(rope.name)}");
+                PlayStats.Log($"Долез до верха по {PlayStats.RopeName(rope.name, true)}");
+                toppedRope = rope;
+                toppedUntil = Time.time + 1.5f;
                 controller.Move(exit * (rope.exitDistance + hangOffset));
                 ReleaseRope();
             }
