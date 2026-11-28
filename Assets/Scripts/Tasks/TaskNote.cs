@@ -12,6 +12,7 @@ namespace HouseCreators
             var journal = player.GetComponent<TaskJournal>();
             if (journal == null) return;
             journal.Unlock();
+            PlayStats.Log("Подобрал листок с задачами");
             player.ShowMessage($"Листок с задачами.\nОткрыть: [{GameInput.KeyName(GameAction.Tasks)}]", 3f);
             Destroy(gameObject);
         }

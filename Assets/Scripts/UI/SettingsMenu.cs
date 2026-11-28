@@ -66,12 +66,23 @@ namespace HouseCreators
             slider.SetValueWithoutNotify(PlayerPrefs.GetFloat(key, fallback));
             apply(slider.value);
             slider.onValueChanged.AddListener(apply);
+            slider.onValueChanged.AddListener(v => PlayStats.Setting(SettingName(key), $"{v:0}"));   // статистика
         }
+
+        static string SettingName(string key) => key switch
+        {
+            "settings_brightness" => "Яркость",
+            "settings_master" => "Общая громкость",
+            "settings_music" => "Музыка",
+            "settings_effects" => "Звуки",
+            _ => key,
+        };
 
         void SetResolution(int index)
         {
             var r = resolutions[index];
             Screen.SetResolution(r.width, r.height, Screen.fullScreenMode);
+            PlayStats.Setting("Разрешение", $"{r.width}×{r.height}");
 #if UNITY_EDITOR
             Debug.Log($"[Settings] Разрешение {r.width}×{r.height} применится в собранной игре (в редакторе окно Game не меняется)");
 #endif

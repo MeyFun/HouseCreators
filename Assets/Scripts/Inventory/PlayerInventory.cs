@@ -24,6 +24,19 @@ namespace HouseCreators
         public string HeldId => Held != null ? Held.itemId : null;
         public int CollectedTotal { get; private set; }   // сколько предметов подобрано за игру (для достижения)
 
+        // Какие предметы хоть раз были в инвентаре (для журнала задач: «найти карандаш» не «раз-зачёркивается»,
+        // когда карандаш ушёл в крафт)
+        readonly HashSet<string> everHad = new HashSet<string>();
+        public bool EverHad(string id) => everHad.Contains(id);
+        public IEnumerable<string> EverHadIds => everHad;
+
+        // Загрузка сохранения: счётчик подобранного и список «было в руках» — как в момент сохранения
+        public void RestoreStats(int collectedTotal, string[] had)
+        {
+            CollectedTotal = collectedTotal;
+            if (had != null) foreach (var id in had) everHad.Add(id);
+        }
+
         // countAsCollected = false — для предметов, вернувшихся из окна крафта или скрафченных (не «найденных»)
         public bool Add(Pickup item, bool countAsCollected = true)
         {
@@ -36,7 +49,13 @@ namespace HouseCreators
             }
             stack.items.Add(item);
             Stow(item);
-            if (countAsCollected) CollectedTotal++;
+            everHad.Add(item.itemId);
+            item.Collected = true;
+            if (countAsCollected)
+            {
+                CollectedTotal++;
+                PlayStats.Log($"Подобрал предмет «{item.displayName}»");
+            }
             return true;
         }
 
@@ -61,6 +80,7 @@ namespace HouseCreators
             if (index < 0 || index >= stacks.Count) return;
             Held = stacks[index].items[stacks[index].items.Count - 1];
             ShowInHand(Held);
+            PlayStats.Log($"Взял в руки «{Held.displayName}»");
         }
 
         // Отдать предмет из рук (например, в отсек). Если такие ещё есть — следующий сразу берётся в руки.
@@ -86,6 +106,9 @@ namespace HouseCreators
 
         void Stow(Pickup item)
         {
+            // Физика (например, у призов автомата) в инвентаре и в руках не нужна: иначе предмет упадёт из руки
+            var body = item.GetComponent<Rigidbody>();
+            if (body != null) { body.isKinematic = true; Destroy(body); }
             item.SetCollidersEnabled(false);
             item.transform.SetParent(transform, false);
             item.gameObject.SetActive(false);

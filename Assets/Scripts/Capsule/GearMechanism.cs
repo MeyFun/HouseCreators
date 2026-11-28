@@ -41,9 +41,23 @@ namespace HouseCreators
             return $"Не хватает шестерёнок: {emptyAxles.Length - filled}";
         }
 
+        // Вставленные шестерёнки (номера для сохранения)
+        readonly System.Collections.Generic.List<int> installed = new System.Collections.Generic.List<int>();
+        public int[] InstalledIds => installed.ToArray();
+
         public override void Interact(PlayerInteractor player)
         {
-            var gear = player.Inventory.TakeHeld();
+            Install(player.Inventory.TakeHeld());
+            PlayStats.Log($"Вставил шестерёнку в механизм ({filled}/{emptyAxles.Length})");
+            if (Complete) GameEvents.Raise("mechanism_fixed");
+            player.ShowMessage(Complete ? "Механизм собран — рычаг можно включать" : $"Осталось шестерёнок: {emptyAxles.Length - filled}", 2.5f);
+        }
+
+        // Шестерёнка встаёт на следующую пустую ось (из рук игрока или при загрузке сохранения)
+        public void Install(Pickup gear)
+        {
+            if (Complete) return;
+            installed.Add(gear.saveId);
             var axle = emptyAxles[filled++];
             gear.transform.SetParent(axle, false);
             gear.transform.localPosition = Vector3.zero;
@@ -52,8 +66,18 @@ namespace HouseCreators
             gear.gameObject.SetActive(true);
             gear.SetCollidersEnabled(false);
             Destroy(gear);   // убираем только Pickup: шестерёнка остаётся в механизме
-            player.ShowMessage(Complete ? "Механизм собран — рычаг можно включать" : $"Осталось шестерёнок: {emptyAxles.Length - filled}", 2.5f);
         }
+
+        // Загрузка сохранения: крышка уже отброшена и лежит на полу
+        public void RestoreOpened()
+        {
+            if (Opened) return;
+            Opened = true;
+            foreach (var c in lid.GetComponentsInChildren<Collider>()) c.enabled = false;
+            lid.SetPositionAndRotation(lid.position + LidThrow, Quaternion.Euler(0f, 30f, 0f));
+        }
+
+        static readonly Vector3 LidThrow = new Vector3(-6f, -34f, -8f);   // куда отлетает крышка: с уступа на пол
 
         // Рычаг пытаются включить, а механизм неполный: при первой попытке крышку отбрасывает
         public void Jam(PlayerInteractor player)
@@ -61,17 +85,22 @@ namespace HouseCreators
             if (!Opened)
             {
                 Opened = true;
+                PlayStats.Log($"Рычаг заклинило — крышку механизма отбросило, не хватает шестерёнок: {Missing}");
                 if (popClip != null) source.PlayOneShot(popClip, GameAudio.Sfx);
                 StartCoroutine(ThrowLid());
                 player.ShowMessage($"Рычаг заклинило — крышку отбросило!\nВ механизме не хватает {emptyAxles.Length - filled} шестерёнок", 4f);
             }
-            else player.ShowMessage($"Рычаг не идёт: не хватает шестерёнок ({emptyAxles.Length - filled})", 2.5f);
+            else
+            {
+                PlayStats.Log($"Попробовал рычаг — не идёт, не хватает шестерёнок: {Missing}");
+                player.ShowMessage($"Рычаг не идёт: не хватает шестерёнок ({emptyAxles.Length - filled})", 2.5f);
+            }
         }
 
         IEnumerator ThrowLid()
         {
             Vector3 start = lid.position;
-            Vector3 end = start + new Vector3(-6f, -34f, -8f);   // отлетает с уступа на пол
+            Vector3 end = start + LidThrow;
             Quaternion r0 = lid.rotation, r1 = r0 * Quaternion.Euler(170f, 40f, 60f);
             foreach (var c in lid.GetComponentsInChildren<Collider>()) c.enabled = false;
             for (float t = 0f; t < 1f; t += Time.deltaTime / 0.9f)

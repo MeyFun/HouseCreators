@@ -15,6 +15,7 @@ namespace HouseCreators
         public Transform chute;            // откуда выкатывается приз
         public Transform tray;             // где он остаётся лежать
         public AudioClip coinClip, crankClip;
+        public float pushSpeed = 2.5f;     // с какой скоростью приз вылетает из заслонки
 
         int given;
         bool busy;
@@ -29,6 +30,17 @@ namespace HouseCreators
         }
 
         int Left => prizes.Length - given;
+        public int Given => given;                 // сколько монеток уже брошено (журнал задач)
+        public Pickup LastPrize => prizes[prizes.Length - 1];   // батарейка — последний приз
+
+        // Загрузка сохранения: сколько призов уже выдано — столько шариков в шаре гасим
+        // (где лежат сами призы, восстанавливает сохранение предметов)
+        public void RestoreGiven(int count)
+        {
+            given = Mathf.Clamp(count, 0, prizes.Length);
+            for (int i = 0; i < given && i < globeBalls.Length; i++)
+                if (globeBalls[i] != null) globeBalls[i].SetActive(false);
+        }
 
         public override string GetAction(PlayerInteractor player)
         {
@@ -43,6 +55,7 @@ namespace HouseCreators
         public override void Interact(PlayerInteractor player)
         {
             var coin = player.Inventory.TakeHeld();
+            PlayStats.Log($"Бросил монетку в автомат ({given + 1}/{prizes.Length})");
             if (coin != null) Destroy(coin.gameObject);
             StartCoroutine(Dispense());
         }
@@ -63,17 +76,32 @@ namespace HouseCreators
             knob.localRotation = start;
 
             if (given < globeBalls.Length && globeBalls[given] != null) globeBalls[given].SetActive(false);
-            var prize = prizes[given++];
-            prize.gameObject.SetActive(true);
-            prize.SetCollidersEnabled(false);
-            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f)
-            {
-                prize.transform.position = Vector3.Lerp(chute.position, tray.position, t);
-                yield return null;
-            }
-            prize.transform.position = tray.position;
-            prize.SetCollidersEnabled(true);
+            Release(prizes[given++]);
+            PlayStats.Log($"Из автомата выкатился приз «{prizes[given - 1].displayName}»");
+            if (Left == 0) GameEvents.Raise("gumball_empty");
+            yield return new WaitForSeconds(0.3f);
             busy = false;
+        }
+
+        // Приз появляется у заслонки и выкатывается наружу сам, по физике: следующие призы
+        // упираются в лежащие и расталкивают их. Rigidbody снимается, когда приз поднимут (PlayerInventory.Add).
+        void Release(Pickup prize)
+        {
+            Vector3 dir = tray.position - chute.position;
+            dir.y = 0f;
+            dir.Normalize();
+            prize.transform.position = chute.position + dir * 0.6f + Vector3.up * 0.2f;
+            prize.gameObject.SetActive(true);
+            prize.SetCollidersEnabled(true);
+
+            var body = prize.GetComponent<Rigidbody>();
+            if (body == null) body = prize.gameObject.AddComponent<Rigidbody>();
+            body.mass = 0.05f;
+            body.linearDamping = 0.3f;
+            body.angularDamping = 1.5f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            body.linearVelocity = dir * pushSpeed;
         }
     }
 }

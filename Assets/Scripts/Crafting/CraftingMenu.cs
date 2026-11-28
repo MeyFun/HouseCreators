@@ -63,6 +63,7 @@ namespace HouseCreators
         {
             if (IsOpen) return;
             IsOpen = true;
+            PlayStats.Log("Открыл верстак");
             bench = workbench;
             openedFrame = Time.frameCount;
             inventory.Hold(-1);   // предмет из рук убираем — он может понадобиться в сетке
@@ -83,6 +84,7 @@ namespace HouseCreators
             foreach (var item in grid) inventory.Add(item, false);
             grid.Clear();
             IsOpen = false;
+            PlayStats.Log("Закрыл верстак");
             controller.movementLocked = controller.lookLocked = false;
             interactor.canInteract = true;
             Cursor.lockState = CursorLockMode.Locked;
@@ -127,6 +129,9 @@ namespace HouseCreators
             recipe.result.gameObject.SetActive(true);
             inventory.Add(recipe.result, false);
             hint.text = $"Готово: {recipe.result.displayName}";
+            PlayStats.Log($"Собрал на верстаке «{recipe.result.displayName}»");
+            GameEvents.Raise("craft");
+            if (bench.recipes.All(r => r.crafted)) GameEvents.Raise("craft_all");
             Refresh();
         }
 

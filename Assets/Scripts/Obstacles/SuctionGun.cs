@@ -16,6 +16,7 @@ namespace HouseCreators
         public float aimTolerance = 20f;  // градусов: насколько точно надо навести
         public Transform doorPivot;       // петли правой дверцы
         public float doorOpenAngle = 15f;
+        public Vector3 slideTo;           // за ближайшим краем стола, на высоте столешницы: досюда скользит
         public Vector3 fallTo;            // где пистолет окажется на полу
         public AudioClip shotClip;
 
@@ -25,11 +26,39 @@ namespace HouseCreators
         LineRenderer thread;
         AudioSource source;
 
+        Quaternion doorClosed;
+
         void Awake()
         {
             source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0.7f;
+            if (doorPivot != null) doorClosed = doorPivot.localRotation;
+        }
+
+        public int StageIndex => (int)stage;   // для сохранения: 0 — целимся, 1 — выстрелили, 2 — упал
+
+        // Загрузка сохранения: поворот пистолета, присоска на дверце, нитка, упавший пистолет и приоткрытая дверца
+        public void Restore(int stageIndex, Quaternion modelRotation, Vector3 position, Quaternion rotation)
+        {
+            stage = (Stage)Mathf.Clamp(stageIndex, 0, 2);
+            if (stage == Stage.Fallen) transform.SetPositionAndRotation(position, rotation);
+            model.rotation = modelRotation;
+            if (stage == Stage.Aiming) return;
+
+            CreateThread();
+            dart.SetParent(target, true);
+            dart.SetPositionAndRotation(target.position, target.rotation);
+            if (stage == Stage.Fallen) doorPivot.localRotation = doorClosed * Quaternion.Euler(0f, doorOpenAngle, 0f);
+            UpdateThread();
+        }
+
+        void CreateThread()
+        {
+            thread = gameObject.AddComponent<LineRenderer>();
+            thread.positionCount = 2;
+            thread.widthMultiplier = 0.06f;
+            thread.material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(0.9f, 0.9f, 0.85f) };
         }
 
         public bool AimedAtTarget
@@ -65,6 +94,7 @@ namespace HouseCreators
             if (busy || stage != Stage.Aiming) return;
             if (!AimedAtTarget)
             {
+                PlayStats.Log("Выстрелил из пистолета — мимо, ствол не на шкаф");
                 player.ShowMessage("Щёлк. Присоска пролетит мимо — поверни пистолет к шкафу", 2.5f);
                 return;
             }
@@ -74,6 +104,7 @@ namespace HouseCreators
         IEnumerator Turn()
         {
             busy = true;
+            PlayStats.Log("Повернул пистолет с присоской на 45°");
             Quaternion from = model.rotation, to = from * Quaternion.Euler(0f, 45f, 0f);
             for (float t = 0f; t < 1f; t += Time.deltaTime / 0.25f)
             {
@@ -88,10 +119,7 @@ namespace HouseCreators
         {
             busy = true;
             if (shotClip != null) source.PlayOneShot(shotClip, GameAudio.Sfx);
-            thread = gameObject.AddComponent<LineRenderer>();
-            thread.positionCount = 2;
-            thread.widthMultiplier = 0.06f;
-            thread.material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(0.9f, 0.9f, 0.85f) };
+            CreateThread();
 
             dart.SetParent(null, true);
             Vector3 from = dart.position;
@@ -108,21 +136,32 @@ namespace HouseCreators
             stage = Stage.Shot;
             busy = false;
             player.ShowMessage("Присоска прилипла к шкафу!", 2f);
+            PlayStats.Log("Выстрелил из пистолета — присоска прилипла к дверце шкафа");
         }
 
         IEnumerator Fall(PlayerInteractor player)
         {
             busy = true;
             stage = Stage.Fallen;
+            PlayStats.Log("Столкнул пистолет со стола — дверца шкафа приоткрылась");
             Vector3 start = transform.position;
             Quaternion startRot = transform.rotation;
             Quaternion endRot = Quaternion.Euler(0f, startRot.eulerAngles.y + 30f, 90f);   // ложится на бок
             Quaternion doorFrom = doorPivot.localRotation, doorTo = doorFrom * Quaternion.Euler(0f, doorOpenAngle, 0f);
-            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.8f)
+
+            // 1) Скользит по столешнице к ближайшему краю — высота не меняется, сквозь стол не уходит
+            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.35f)
             {
-                // Сначала соскальзывает к краю, потом падает (парабола), нитка дёргает дверцу
-                Vector3 p = Vector3.Lerp(start, fallTo, t);
-                p.y = Mathf.Lerp(start.y, fallTo.y, t * t) + Mathf.Sin(t * Mathf.PI) * 0.8f;
+                transform.position = Vector3.Lerp(start, slideTo, t * t);   // разгоняется от толчка
+                UpdateThread();
+                yield return null;
+            }
+
+            // 2) Падает за край (парабола вниз), на лету ложится на бок, нитка дёргает дверцу
+            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.5f)
+            {
+                Vector3 p = Vector3.Lerp(slideTo, fallTo, t);
+                p.y = Mathf.Lerp(slideTo.y, fallTo.y, t * t);
                 transform.SetPositionAndRotation(p, Quaternion.Slerp(startRot, endRot, t));
                 doorPivot.localRotation = Quaternion.Slerp(doorFrom, doorTo, Mathf.SmoothStep(0f, 1f, t));
                 UpdateThread();

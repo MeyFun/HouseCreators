@@ -36,6 +36,7 @@ namespace HouseCreators
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
             rider.StartRide();
             flying = true;
+            GameEvents.Raise("plane_ride");
             player.ShowMessage("Пробел — спрыгнуть (над столом!)", 3f);
         }
 
@@ -65,7 +66,7 @@ namespace HouseCreators
                 {
                     // Не спрыгнул — затянуло в шредер: обратно на старт
                     rider.EndRide(Vector3.zero);
-                    rider.Respawn();
+                    rider.Respawn("shredder");
                     if (riderInteractor != null) riderInteractor.ShowMessage("Затянуло в шредер! Спрыгивай над столом", 3f);
                     rider = null;
                 }
@@ -76,6 +77,7 @@ namespace HouseCreators
 
         void Drop(Vector3 carry)
         {
+            PlayStats.Log("Спрыгнул с самолётика");
             rider.EndRide(carry);
             rider = null;
         }

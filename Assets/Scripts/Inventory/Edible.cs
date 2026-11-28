@@ -17,6 +17,7 @@ namespace HouseCreators
             var item = player.Inventory.TakeHeld();
             if (item != null) Destroy(item.gameObject);
             player.ShowMessage($"Мятная свежесть! {boostSeconds:0} секунд без усталости", 2.5f);
+            GameEvents.Raise("gum_eaten");
         }
     }
 }

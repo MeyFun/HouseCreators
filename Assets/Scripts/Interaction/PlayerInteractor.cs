@@ -42,6 +42,12 @@ namespace HouseCreators
             bool menuOpen = controller != null && controller.lookLocked || GamePause.IsPaused;
             Interactable target = canInteract && !menuOpen ? FindTarget() : null;
             string action = target != null ? target.GetAction(this) : "";
+            // Навёл прицел на новую вещь — событие «see_<тип>» (журнал задач: «дошёл до мышеловки» и т. п.)
+            if (target != lastSeen)
+            {
+                lastSeen = target;
+                if (target != null) GameEvents.Raise("see_" + target.GetType().Name);
+            }
 
             // Съедобное в руке (жвачка): если прицел ни на что не наведён, E — съесть
             var edible = action.Length == 0 && canInteract && !menuOpen && Inventory != null && Inventory.Held != null
@@ -68,6 +74,8 @@ namespace HouseCreators
             message = text;
             messageUntil = Time.time + seconds;
         }
+
+        Interactable lastSeen;
 
         Interactable FindTarget()
         {

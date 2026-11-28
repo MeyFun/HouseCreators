@@ -21,6 +21,7 @@ namespace HouseCreators
         public GameObject mainScreen;
         public GameObject pauseScreen;
         public GameObject[] allScreens;
+        public UnityEngine.UI.Button continueButton;   // «Продолжить» доступна, только если есть сохранение
 
         readonly Stack<GameObject> history = new Stack<GameObject>();
         GameObject current;
@@ -29,6 +30,7 @@ namespace HouseCreators
         {
             GamePause.Reset();
             Show(null);
+            if (continueButton != null) continueButton.interactable = SaveSystem.HasSave;
             if (mode == MenuMode.MainMenu)
             {
                 Show(mainScreen);
@@ -80,25 +82,43 @@ namespace HouseCreators
 
         public void Resume()
         {
+            if (GamePause.IsPaused) PlayStats.Log("Закрыл паузу, вернулся в игру");
             history.Clear();
             Show(null);
             GamePause.Set(false);
         }
 
+        // Новая игра стирает сохранение, «Продолжить» загружает его
         public void NewGame()
         {
+            PlayStats.Log("Нажал «Новая игра»");
+            SaveSystem.Delete();
+            SaveSystem.LoadOnStart = false;
+            GamePause.Reset();
+            SceneManager.LoadScene(gameScene);
+        }
+
+        public void Continue()
+        {
+            if (!SaveSystem.HasSave) return;
+            PlayStats.Log("Нажал «Продолжить»");
+            SaveSystem.LoadOnStart = true;
             GamePause.Reset();
             SceneManager.LoadScene(gameScene);
         }
 
         public void ExitToMenu()
         {
+            PlayStats.Log("Вышел в главное меню");
+            var save = FindFirstObjectByType<SaveSystem>();
+            if (save != null) save.Save();
             GamePause.Reset();
             SceneManager.LoadScene(menuScene);
         }
 
         public void Quit()
         {
+            PlayStats.Log("Нажал «Выход»");
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -108,8 +128,24 @@ namespace HouseCreators
 
         void Show(GameObject screen)
         {
+            if (screen != null && screen != current) PlayStats.Log($"Открыл экран «{ScreenTitle(screen.name)}»");
             foreach (var s in allScreens) s.SetActive(s == screen);
             current = screen;
         }
+
+        // Названия экранов для статистики
+        static string ScreenTitle(string name) => name switch
+        {
+            "Main" => "Главное меню",
+            "Start" => "Начать игру",
+            "Achievements" => "Достижения",
+            "Settings" => "Настройки",
+            "Graphics" => "Графика",
+            "Sound" => "Звук",
+            "Controls" => "Управление",
+            "Shop" => "Магазин",
+            "Pause" => "Пауза",
+            _ => name,
+        };
     }
 }

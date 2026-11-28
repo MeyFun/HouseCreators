@@ -30,7 +30,7 @@ namespace HouseCreators
             bool lit = player.Inventory != null && player.Inventory.HeldId == toolId || spot != null && spot.Lit;
             if (!lit && controller != null && interior.Contains(player.transform.position + Vector3.up * 0.5f))
             {
-                controller.Respawn();
+                controller.Respawn("dark");
                 player.ShowMessage("Без света ты споткнулся и ударился", 3f);
                 return;
             }
@@ -39,6 +39,7 @@ namespace HouseCreators
             if (!lit && Time.time > nextWarn && blocker.bounds.SqrDistance(player.transform.position + Vector3.up) < warnDistance * warnDistance)
             {
                 player.ShowMessage("Внутри ничего не видно — нужен фонарик", 2f);
+                GameEvents.Raise("dark_blocked");   // журнал задач: «Найти фонарик»
                 nextWarn = Time.time + 3f;
             }
         }

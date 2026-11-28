@@ -34,6 +34,7 @@ namespace HouseCreators
                 return;
             }
             machine.SetPower(!machine.IsPowered);
+            PlayStats.Log(machine.IsPowered ? "Включил питание машины рычагом" : "Выключил питание машины рычагом");
         }
 
         void Update()

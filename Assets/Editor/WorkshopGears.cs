@@ -1,3 +1,5 @@
+using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -14,6 +16,100 @@ namespace HouseCreators.EditorTools
         static readonly Rect RatHole = new Rect(10f, 2.5f, 4f, 3.5f);
 
         static Node[] ratBranch, dresserBranch;
+
+        // ================= Крыса на чердаке =================
+        // Модель — серая крыса из бесплатного пакета Overaction (CC0, Assets/RatPack): одна сетка без скелета,
+        // нос смотрит в −Z. Ростом ~8 см (×25 = 2.4), втрое длиннее героя. Ходит кругом по чердаку.
+
+        const float RatScale = 2.4f;
+        static GameObject ratModel;   // для иконки достижения (снимает BakeItemIcons)
+
+        static void AtticRat(Transform p)
+        {
+            var pack = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RatPack/RatPack.fbx");
+            var source = pack != null ? pack.transform.Find("Rat2") : null;
+            if (source == null) { Debug.LogWarning("[Workshop] Нет модели крысы Assets/RatPack/RatPack.fbx"); return; }
+
+            // Круг: вход в светильник → на запад через балки → вдоль западной стены в обход утеплителя →
+            // мимо крысиной дыры → по югу чердака → вдоль корпуса светильника обратно. На двух точках принюхивается.
+            var r = RatHole;
+            var points = new[]
+            {
+                (V(71f, AtticFloor, 87f), 1.5f),            // у входа в светильник (перекрывает лаз к лампе)
+                (V(50f, AtticFloor, 87f), 0f),
+                (V(33f, AtticFloor, 80f), 0f),
+                (V(4.6f, AtticFloor, 66f), 0f),
+                (V(4.6f, AtticFloor, 26f), 0f),
+                (V(r.center.x + 4f, AtticFloor, r.yMax + 3.8f), 2f),   // у крысиной дыры
+                (V(40f, AtticFloor, 14f), 0f),
+                (V(60f, AtticFloor, 30f), 0f),
+                (V(62f, AtticFloor, 60f), 0f),
+                (V(62f, AtticFloor, 86f), 0f),
+            };
+
+            var rat = new GameObject("Rat");
+            rat.transform.SetParent(p, false);
+            rat.transform.SetPositionAndRotation(points[0].Item1, Quaternion.LookRotation(points[1].Item1 - points[0].Item1));
+
+            // Модель: ноги на полу, середина тела (без хвоста) — в точке крысы, нос вперёд (+Z крысы)
+            var body = Object.Instantiate(source.gameObject, rat.transform);
+            body.name = "Body";
+            var bounds = body.GetComponent<MeshFilter>().sharedMesh.bounds;
+            const float bodyCenterZ = -0.56f;   // середина туловища в осях модели (хвост — от 0.27 до 1.1)
+            body.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            body.transform.localScale = Vector3.one * RatScale;
+            body.transform.localPosition = new Vector3(0f, -bounds.min.y * RatScale, bodyCenterZ * RatScale);
+            foreach (var c in body.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            ratModel = body;
+
+            var control = rat.AddComponent<Rat>();
+            control.body = body.transform;
+            control.length = 4f;
+            control.path = points.Select(t => new Rat.Waypoint { position = t.Item1, sniff = t.Item2 }).ToArray();
+            control.squeak = RatSqueak();
+            control.steps = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/step_{i}.wav")).ToArray();
+        }
+
+        // Писк крысы: два коротких свиста с подъёмом тона и дрожью (синтез, без внешних файлов)
+        static AudioClip RatSqueak()
+        {
+            const string path = "Assets/Audio/rat_squeak.wav";
+            if (!File.Exists(path))
+            {
+                const int rate = 44100;
+                var samples = new System.Collections.Generic.List<float>();
+                foreach (var (from, to, len) in new[] { (2700f, 3900f, 0.13f), (3000f, 4300f, 0.17f) })
+                {
+                    int n = (int)(rate * len);
+                    double phase = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float t = (float)i / n;
+                        float freq = Mathf.Lerp(from, to, t) + Mathf.Sin(i / (float)rate * 2f * Mathf.PI * 38f) * 180f;
+                        phase += 2 * System.Math.PI * freq / rate;
+                        float env = Mathf.Clamp01(t / 0.08f) * Mathf.Clamp01((1f - t) / 0.35f);
+                        samples.Add((float)System.Math.Sin(phase) * env * 0.5f + (float)System.Math.Sin(phase * 2) * env * 0.12f);
+                    }
+                    for (int i = 0; i < rate * 0.06f; i++) samples.Add(0f);   // пауза между писками
+                }
+                WriteWav(path, samples.ToArray(), rate);
+                AssetDatabase.ImportAsset(path);
+            }
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        }
+
+        static void WriteWav(string path, float[] samples, int rate)
+        {
+            using (var w = new BinaryWriter(File.Create(path)))
+            {
+                int bytes = samples.Length * 2;
+                w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes);
+                w.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)1);
+                w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+                w.Write(System.Text.Encoding.ASCII.GetBytes("data")); w.Write(bytes);
+                foreach (var s in samples) w.Write((short)(Mathf.Clamp(s, -1f, 1f) * short.MaxValue));
+            }
+        }
 
         // Шестерёнка: зубчатый диск с осевым отверстием, лежит плашмя (ось — Y), радиус r
         static void GearModel(Transform g, Vector3 c, float r, string mat)
@@ -87,6 +183,12 @@ namespace HouseCreators.EditorTools
         {
             var r = RatHole;
             float y = AtticFloor + 0.05f;
+
+            // Зона внутри дыры, от потолка мастерской до настила чердака: пролез — достижение «Крысиная тропа»
+            var zone = new GameObject("RatHole_Zone").AddComponent<ProgressZone>();
+            zone.transform.SetParent(p, false);
+            zone.eventId = "rathole";
+            zone.area = new Bounds(V(r.center.x, (H + AtticFloor) * 0.5f, r.center.y), V(r.width, AtticFloor - H + 4f, r.height));
             var rng = new System.Random(3);
             for (int i = 0; i < 14; i++)
             {

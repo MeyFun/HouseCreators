@@ -36,6 +36,9 @@ namespace HouseCreators
 
         public override void Interact(PlayerInteractor player) => StartCoroutine(Lift(player));
 
+        public bool Done => done;
+        public void RestoreDone() => done = true;   // загрузка сохранения: батарейку уже вытащили
+
         IEnumerator Lift(PlayerInteractor player)
         {
             busy = true;
@@ -46,6 +49,7 @@ namespace HouseCreators
                 battery.transform.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t));
                 yield return null;
             }
+            PlayStats.Log("Вытащил батарейку из щели батареи магнитом на нитке");
             player.Inventory.Add(battery);
             player.ShowMessage("Батарейка вытащена магнитом", 2f);
             busy = false;

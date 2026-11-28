@@ -31,8 +31,18 @@ namespace HouseCreators
         public bool HasEnergy => bay == null || bay.IsFull;
 
         MaterialPropertyBlock block;
+        const string RespawnEvent = "respawn";   // событие возврата на старт (GameEvents) — для итога статистики
 
-        void Start() => ApplyLights();
+        void Start()
+        {
+            // Косметика из магазина: подсветка «Неон» — фиолетово-розовые цвета платформы вместо голубого и красного
+            if (ShopMenu.Owned("neon"))
+            {
+                shrinkColor = new Color(0.65f, 0.25f, 1f);
+                growColor = new Color(1f, 0.2f, 0.75f);
+            }
+            ApplyLights();
+        }
 
         // Кнопка: переключает режим. Возврат в «уменьшение» заодно выключает питание.
         public void ToggleGrowMode()
@@ -50,6 +60,14 @@ namespace HouseCreators
             ApplyLights();
         }
 
+        // Загрузка сохранения: режим и питание (запущенная капсула не сохраняется — это конец игры)
+        public void RestoreState(CapsuleState state)
+        {
+            if (state == CapsuleState.Running || state == CapsuleState.Finished) return;
+            State = state;
+            ApplyLights();
+        }
+
         void OnTriggerEnter(Collider other)
         {
             var player = other.GetComponent<TinyPlayerController>();
@@ -64,6 +82,7 @@ namespace HouseCreators
         IEnumerator Grow(TinyPlayerController player, PlayerInteractor interactor)
         {
             State = CapsuleState.Running;
+            PlayStats.Log("Вошёл в увеличитель — началось увеличение");
             player.movementLocked = true;
             player.GetComponent<CharacterController>().enabled = false;
             if (interactor != null) interactor.canInteract = false;
@@ -89,6 +108,10 @@ namespace HouseCreators
 
             State = CapsuleState.Finished;
             ApplyLights();
+            GameEvents.Raise("game_finished");
+            PlayStats.Finish("Вырос до нормального роста — игра пройдена",
+                $"Итог: время на уровне {PlayStats.ClockFromLevelStart()}, возвратов на старт {GameEvents.Count(RespawnEvent)}, " +
+                $"предметов подобрано {(interactor != null && interactor.Inventory != null ? interactor.Inventory.CollectedTotal : 0)}");
             if (interactor != null)
                 interactor.ShowMessage("Вы снова нормального роста!\nЧтобы начать заново, нажмите Esc и выйдите в меню", float.PositiveInfinity);
         }

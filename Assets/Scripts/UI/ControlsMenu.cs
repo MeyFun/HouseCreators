@@ -54,6 +54,7 @@ namespace HouseCreators
             {
                 if (!key.wasPressedThisFrame) continue;
                 GameInput.Rebind(actions[listening], key.keyCode);
+                PlayStats.Log($"Переназначил клавишу «{actions[listening]}» на {GameInput.KeyName(key.keyCode)}");
                 Stop();
                 Refresh();
                 return;

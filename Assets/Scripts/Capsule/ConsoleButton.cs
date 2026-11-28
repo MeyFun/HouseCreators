@@ -20,6 +20,7 @@ namespace HouseCreators
         public override void Interact(PlayerInteractor player)
         {
             machine.ToggleGrowMode();
+            PlayStats.Log(machine.IsGrowMode ? "Переключил капсулу в режим увеличения" : "Переключил капсулу в режим уменьшения");
             if (!pressing) StartCoroutine(Press());
         }
 

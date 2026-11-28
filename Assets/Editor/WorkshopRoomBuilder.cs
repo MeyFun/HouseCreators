@@ -178,11 +178,13 @@ namespace HouseCreators.EditorTools
             Corridor(Group(room, "Corridor"));
             CraftingPuzzles(Group(room, "Crafting"));
             Lighting(Group(room, "Lights"));
+            LevelZonesObject(room);   // зоны с листа «Уровень» ЛР4 — для отладочной панели и журнала плейтеста
 
             BuildPlayer(Route[0].pos + Vector3.up * 0.05f, 135f);
             WorkshopNaming.Apply();
             AddPauseMenu();   // после переименования: имена внутри префаба меню не трогаем
             BakeItemIcons();
+            AssignSaveIds();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             var scenes = EditorBuildSettings.scenes.ToList();
@@ -194,6 +196,19 @@ namespace HouseCreators.EditorTools
             Debug.Log("[Workshop] Built " + ScenePath);
             ValidateRoute();
         }
+
+        // Номера предметов для сохранения: по порядку пути в иерархии (имя и номер среди соседей на каждом уровне),
+        // поэтому при пересборке той же сцены номера не меняются
+        static void AssignSaveIds()
+        {
+            var pickups = Object.FindObjectsByType<Pickup>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .OrderBy(p => HierarchyKey(p.transform), System.StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < pickups.Length; i++) pickups[i].saveId = i + 1;
+            Debug.Log($"[Workshop] Номера для сохранения: {pickups.Length} предметов");
+        }
+
+        static string HierarchyKey(Transform t) =>
+            t.parent == null ? $"{t.GetSiblingIndex():D4}" : $"{HierarchyKey(t.parent)}/{t.GetSiblingIndex():D4}";
 
         // ================= Комната и чердак =================
 
@@ -257,6 +272,7 @@ namespace HouseCreators.EditorTools
             mouseTrap = MouseTrapModel(p, V(50, AtticFloor, 112));
             Sphere(p, "DustBunny_1", V(20, AtticFloor + 0.8f, 98), 0.8f, "Dust");
             Sphere(p, "DustBunny_2", V(80, AtticFloor + 0.6f, 118), 0.6f, "Dust");
+            AtticRat(p);   // крыса обходит чердак (WorkshopGears.cs)
 
             // Корпус потолочного светильника: внутри ползком (высота 1.3)
             var lamp = Group(p, "LampHousing");
@@ -811,7 +827,7 @@ namespace HouseCreators.EditorTools
             var door = Group(p, "Door");
             // Лицевая сторона рамки у модели одна — разворачиваем её в комнату (при −90° рамка была видна только из стены)
             var doorModel = PrefabFit(door, Nappin + "(Prb)Door.prefab", 90f, V(DoorX0, -DoorSink, D - T - 5), V(DoorX1, DoorTop, D - T), "Door");
-            OpenDoorLeaf(doorModel, 25f, D - T);   // приоткрыта внутрь мастерской: щель в коридор
+            OpenDoorLeaf(doorModel, 25f, D - T * 0.5f);   // приоткрыта внутрь мастерской: щель в коридор
             Box(door, "Lintel_54.5", V(DoorX0, DoorTop, D - T - 2), V(DoorX1, DoorTop + 2, D - T), "Trim");
 
             // Платяной шкаф из House Interior в северо-западном углу: корпус вписан в 1.5–52 × 98–123.5, верх 56.
@@ -1352,6 +1368,9 @@ namespace HouseCreators.EditorTools
             player.AddComponent<PlayerStamina>();
             player.AddComponent<TinyPlayerController>().cameraPivot = pivot;
             player.AddComponent<AchievementTracker>();
+            player.AddComponent<SaveSystem>();   // сохранение прохождения: выход в меню, закрытие игры, раз в 30 с
+            player.AddComponent<BalanceLoader>();   // числа из таблицы ЛР4 (StreamingAssets/balance.csv)
+            player.AddComponent<DebugOverlay>();    // отладочная панель для плейтеста, F1
 
             // Звуки шагов, прыжка, приземления и отдышки (Assets/Audio, синтезированы скриптом)
             var sounds = player.AddComponent<PlayerSounds>();

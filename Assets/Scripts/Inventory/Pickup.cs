@@ -8,6 +8,8 @@ namespace HouseCreators
     {
         public string itemId = "item";
         public Sprite icon;   // картинка для инвентаря и верстака — запекается сборщиком из модели предмета
+        public bool Collected { get; set; }   // уже подобран (журнал задач: «достать батарейку из мышеловки»)
+        public int saveId;                    // номер для сохранения — раздаёт генератор сцены (Build Room)
 
         [Header("Вид в руках")]
         public Vector3 handEuler = new Vector3(10f, -25f, -60f);

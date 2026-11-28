@@ -29,10 +29,20 @@ namespace HouseCreators
 
         public override string GetStatus(PlayerInteractor player) => Lit ? "Фонарик светит на весь шкаф" : "Сюда можно положить фонарик";
 
+        public int PlacedId => Lit ? placed.saveId : -1;   // для сохранения
+
         public override void Interact(PlayerInteractor player)
         {
             var item = player.Inventory.TakeHeld();
             if (item == null) return;
+            Place(item);
+            PlayStats.Log("Положил фонарик на подставку в шкафу");
+            player.ShowMessage("Фонарик светит на весь шкаф — руки свободны", 2.5f);
+        }
+
+        // Фонарик ложится на подставку (из рук игрока или при загрузке сохранения)
+        public void Place(Pickup item)
+        {
             item.transform.SetParent(anchor, false);
             item.transform.localPosition = Vector3.zero;
             item.transform.localRotation = Quaternion.identity;
@@ -40,7 +50,6 @@ namespace HouseCreators
             item.gameObject.SetActive(true);
             item.SetCollidersEnabled(true);
             placed = item;
-            player.ShowMessage("Фонарик светит на весь шкаф — руки свободны", 2.5f);
         }
     }
 }

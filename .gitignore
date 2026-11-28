@@ -112,3 +112,6 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Статистика прохождения (PlayStats): в редакторе пишется в корень проекта
+/Статистика/

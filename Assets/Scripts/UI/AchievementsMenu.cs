@@ -3,44 +3,40 @@ using UnityEngine.UI;
 
 namespace HouseCreators
 {
-    // Экран «Достижения»: при открытии берёт прогресс из Achievements и обновляет три строки —
-    // галочку, полосу прогресса, подпись «Прогресс: …» и статус «ОТКРЫТО / ЗАБЛОКИРОВАНО».
+    // Экран «Достижения»: прокручиваемый список, строка i — достижение Achievements.All[i] (строки строит MenuBuilder).
+    // При открытии обновляет галочку, полосу прогресса, подпись с заданием и статус «ОТКРЫТО / ЗАБЛОКИРОВАНО».
     public class AchievementsMenu : MonoBehaviour
     {
         [System.Serializable]
         public class Row
         {
             public Image check;
+            public Image icon;
             public RectTransform fill;
             public Text progress;
             public Text status;
         }
 
-        public Row[] rows = new Row[3];
+        public Row[] rows;
         public Sprite checkOn;
         public Sprite checkOff;
+        public ScrollRect scroll;
 
         void OnEnable()
         {
-            int items = Mathf.Min(Achievements.Items, Achievements.ItemsTotal);
-            float itemsPart = (float)items / Mathf.Max(1, Achievements.ItemsTotal);
-            float heightPart = Achievements.HeightMeters / Achievements.HeightGoal;
-            float gamePart = Achievements.GameProgress;
-
-            Set(rows[0], itemsPart, $"Прогресс: {items}/{Achievements.ItemsTotal} ({Percent(itemsPart)})", Achievements.ItemsDone);
-            Set(rows[1], heightPart,
-                $"Прогресс: {Achievements.HeightMeters:0.0}м/{Achievements.HeightGoal:0.0}м ({Percent(heightPart)})", Achievements.HeightDone);
-            Set(rows[2], gamePart, $"Прогресс: {Percent(gamePart)}", Achievements.GameDone);
-        }
-
-        static string Percent(float value) => $"{Mathf.Clamp01(value) * 100f:0}%";
-
-        void Set(Row row, float value, string text, bool done)
-        {
-            row.fill.anchorMax = new Vector2(Mathf.Clamp01(value), 1f);
-            row.progress.text = text;
-            row.status.text = done ? "ОТКРЫТО" : "ЗАБЛОКИРОВАНО";
-            row.check.sprite = done ? checkOn : checkOff;
+            var all = Achievements.All;
+            for (int i = 0; i < rows.Length && i < all.Length; i++)
+            {
+                var def = all[i];
+                bool done = def.Done;
+                rows[i].fill.anchorMax = new Vector2(def.Ratio, 1f);
+                rows[i].progress.text = def.Progress;
+                rows[i].status.text = done ? "ОТКРЫТО" : "ЗАБЛОКИРОВАНО";
+                rows[i].check.sprite = done ? checkOn : checkOff;
+                // Закрытое достижение — значок приглушён
+                if (rows[i].icon != null) rows[i].icon.color = done ? Color.white : new Color(0.68f, 0.74f, 0.8f, 0.8f);
+            }
+            if (scroll != null) scroll.verticalNormalizedPosition = 1f;   // список — с начала
         }
     }
 }

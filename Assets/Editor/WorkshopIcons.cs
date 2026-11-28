@@ -42,10 +42,14 @@ namespace HouseCreators.EditorTools
             cam.targetTexture = rt;
             var stage = new Vector3(0f, -800f, 0f);
 
-            foreach (var g in groups)
+            // Снимаем каждый вид предмета и крысу (её иконка нужна значку достижения «Крысиный обед»)
+            var shots = groups.Select(g => (key: g.Key, go: g.First().gameObject)).ToList();
+            if (ratModel != null) shots.Add(("rat", ratModel));
+
+            foreach (var (key, source) in shots)
             {
-                var src = g.First();
-                var clone = Object.Instantiate(src.gameObject);
+                var src = source;
+                var clone = Object.Instantiate(src);
                 clone.SetActive(true);
                 clone.transform.SetPositionAndRotation(stage, src.transform.rotation);
                 foreach (var t in clone.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = IconLayer;
@@ -67,7 +71,7 @@ namespace HouseCreators.EditorTools
                 tex.ReadPixels(new Rect(0, 0, IconSize, IconSize), 0, 0);
                 tex.Apply();
                 RenderTexture.active = null;
-                File.WriteAllBytes($"{IconDir}/{g.Key}.png", tex.EncodeToPNG());
+                File.WriteAllBytes($"{IconDir}/{key}.png", tex.EncodeToPNG());
                 Object.DestroyImmediate(tex);
                 Object.DestroyImmediate(clone);
             }
@@ -77,9 +81,9 @@ namespace HouseCreators.EditorTools
             Object.DestroyImmediate(lightGo);
 
             AssetDatabase.Refresh();
-            foreach (var g in groups)
+            foreach (var (key, _) in shots)
             {
-                string path = $"{IconDir}/{g.Key}.png";
+                string path = $"{IconDir}/{key}.png";
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (importer == null) continue;
                 // В проекте по умолчанию спрайты импортируются листом (Multiple) — нужен один спрайт на картинку
@@ -93,7 +97,7 @@ namespace HouseCreators.EditorTools
                     importer.SaveAndReimport();
                 }
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-                foreach (var p in g)
+                foreach (var p in groups.Where(g => g.Key == key).SelectMany(g => g))
                 {
                     p.icon = sprite;
                     EditorUtility.SetDirty(p);

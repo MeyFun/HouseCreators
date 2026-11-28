@@ -142,16 +142,53 @@ namespace HouseCreators.EditorTools
         // Открывает полотно двери (часть модели door_body) вокруг петель на западном краю.
         // Положительный угол — внутрь помещения перед дверью (к −Z), отрицательный — за неё (к +Z).
         // Коллайдер-коробка рамки закрывает весь проём — меняем коллайдеры модели на сетку, чтобы в проём можно было пройти.
-        // Рамка у модели тоньше коробки подгонки: двигаем модель так, чтобы задняя грань рамки легла на стену (wallZ),
-        // иначе между рамкой и стеной видна тёмная щель.
-        static void OpenDoorLeaf(GameObject doorModel, float angle, float wallZ)
+        // Рамка у модели (4.3) толще нашей стены (1.5): сжимаем модель по глубине до толщины стены плюс наличник
+        // с каждой стороны и ставим по центру стены (wallCenterZ) — рамка сидит в стене, а не торчит из неё.
+        const float DoorCasing = 0.3f;
+
+        static void OpenDoorLeaf(GameObject doorModel, float angle, float wallCenterZ)
         {
+            MirrorX(doorModel.transform);
+            var frameRenderer = FindDeep(doorModel.transform, "door_frame").GetComponent<Renderer>();
+            ScaleAlongWorld(doorModel.transform, Vector3.forward, (T + 2f * DoorCasing) / frameRenderer.bounds.size.z);
+            doorModel.transform.position += Vector3.forward * (wallCenterZ - frameRenderer.bounds.center.z);
             UseMeshColliders(doorModel);
-            var frame = FindDeep(doorModel.transform, "door_frame").GetComponent<Renderer>().bounds;
-            doorModel.transform.position += Vector3.forward * (wallZ - frame.max.z);
             var leaf = doorModel.transform.Find("door/door_body") ?? FindDeep(doorModel.transform, "door_body");
             var b = leaf.GetComponentInChildren<Renderer>().bounds;
+            // Модель сжата по глубине: поворот полотна внутри неё перекосил бы его. Выносим полотно рядом с моделью
+            // (вид не меняется), и уже тогда открываем. Части экземпляра префаба переставлять нельзя — распаковываем его
+            if (UnityEditor.PrefabUtility.IsPartOfPrefabInstance(doorModel))
+                UnityEditor.PrefabUtility.UnpackPrefabInstance(UnityEditor.PrefabUtility.GetOutermostPrefabInstanceRoot(doorModel),
+                    UnityEditor.PrefabUnpackMode.Completely, UnityEditor.InteractionMode.AutomatedAction);
+            leaf.SetParent(doorModel.transform.parent, true);
             leaf.RotateAround(new Vector3(b.min.x, 0f, b.center.z), Vector3.up, angle);
+        }
+
+        // У модели двери петли на восточной стойке, ручка — у западного края полотна. Открываем мы на западных
+        // петлях (с востока у спальни стол со шредером и путь самолётика), поэтому отражаем модель по мировой X:
+        // петли уходят на запад, ручка — на свободный край. Положение модели (центр) сохраняется.
+        static void MirrorX(Transform t) => ScaleAlongWorld(t, Vector3.right, -1f);
+
+        // Масштаб модели вдоль мировой оси (модель повёрнута на 90°, поэтому ищем её локальную ось,
+        // совпадающую с мировой). Центр модели остаётся на месте.
+        static void ScaleAlongWorld(Transform t, Vector3 worldAxis, float factor)
+        {
+            Bounds before = RenderBounds(t);
+            Vector3 axis = Quaternion.Inverse(t.rotation) * worldAxis;
+            Vector3 a = new Vector3(Mathf.Abs(axis.x), Mathf.Abs(axis.y), Mathf.Abs(axis.z));
+            int i = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2;
+            var s = t.localScale;
+            s[i] *= factor;
+            t.localScale = s;
+            t.position += before.center - RenderBounds(t).center;
+        }
+
+        static Bounds RenderBounds(Transform t)
+        {
+            var renderers = t.GetComponentsInChildren<Renderer>();
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            return b;
         }
 
         static Transform FindDeep(Transform t, string name)
@@ -183,7 +220,7 @@ namespace HouseCreators.EditorTools
 
             // Дверь во вторую комнату: та же модель, что у мастерской, распахнута внутрь комнаты
             var door = PrefabFit(p, Nappin + "(Prb)Door.prefab", 90f, V(DoorX0, -DoorSink, CorZ1 - 5), V(DoorX1, DoorTop, CorZ1), "Door_Room2");
-            OpenDoorLeaf(door, -70f, CorZ1);
+            OpenDoorLeaf(door, -70f, CorZ1 + T * 0.5f);
         }
 
         // Коробка второй комнаты (спальни); мебель — Bedroom() в WorkshopBedroom.cs

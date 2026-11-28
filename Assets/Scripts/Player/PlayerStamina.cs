@@ -33,6 +33,13 @@ namespace HouseCreators
             BuildUI();
         }
 
+        // Баланс из таблицы (BalanceLoader): новый запас, полный с начала уровня
+        public void SetMax(float value)
+        {
+            max = Mathf.Max(0.1f, value);
+            Current = max;
+        }
+
         // Вызывает контроллер каждый кадр бега
         public void Drain(float amount)
         {

@@ -25,9 +25,22 @@ namespace HouseCreators
                 : ". Найдите батарейки");
         }
 
+        // Вставленные батарейки (номера для сохранения)
+        readonly System.Collections.Generic.List<int> installed = new System.Collections.Generic.List<int>();
+        public int[] InstalledIds => installed.ToArray();
+
         public override void Interact(PlayerInteractor player)
         {
-            var battery = player.Inventory.TakeHeld();
+            Install(player.Inventory.TakeHeld());
+            PlayStats.Log($"Вставил батарейку в пульт ({Filled}/{slots.Length})");
+            if (IsFull) player.ShowMessage("Отсек заполнен.\nВ машине есть энергия", 2.5f);
+        }
+
+        // Батарейка встаёт в следующее гнездо (из рук игрока или при загрузке сохранения)
+        public void Install(Pickup battery)
+        {
+            if (IsFull) return;
+            installed.Add(battery.saveId);
             var slot = slots[Filled++];
             battery.transform.SetParent(slot, false);
             battery.transform.localPosition = Vector3.zero;
@@ -36,7 +49,6 @@ namespace HouseCreators
             battery.gameObject.SetActive(true);
             battery.SetCollidersEnabled(false);
             Destroy(battery);   // убираем только компонент Pickup: батарейка в отсеке больше не поднимается
-            if (IsFull) player.ShowMessage("Отсек заполнен.\nВ машине есть энергия", 2.5f);
         }
     }
 }

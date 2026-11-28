@@ -23,6 +23,7 @@ namespace HouseCreators
             current.stack = this;
             current.gameObject.SetActive(true);
             player.ShowMessage("Самолётик готов", 1.5f);
+            PlayStats.Log("Сложил бумажный самолётик");
         }
 
         public void PlaneGone(PaperPlane plane)

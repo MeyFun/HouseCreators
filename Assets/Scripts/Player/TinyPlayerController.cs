@@ -44,7 +44,13 @@ namespace HouseCreators
         public float climbDrain = 0.8f;      // выносливость в секунду подъёма
         public float hangDrain = 0.3f;       // выносливость в секунду, пока висим или спускаемся
         public float slideSpeed = 3f;        // без сил игрок съезжает вниз
+        public float hangOffset = 0.6f;      // висим перед шнурком, а не на его оси — иначе камера внутри модели и шнурка не видно
+        public float handReach = 1.5f;       // руки выше ног: сползли так, что руки ниже конца шнурка, — отпускаем
         public bool IsClimbing => rope != null;
+        public float ClimbedTotal { get; private set; }   // сколько пролез по шнуркам вверх и вниз (для достижения)
+        // Последнее место, где игрок твёрдо стоял (не в прыжке, не на шнурке, не на самолётике) — его пишет сохранение
+        public Vector3 SafePosition { get; private set; }
+        public float Pitch => pitch;
         // Едет на бумажном самолётике (PaperPlane): управления и коллайдера нет, позицию задаёт самолётик
         public bool IsRiding { get; private set; }
 
@@ -76,6 +82,7 @@ namespace HouseCreators
             stamina = GetComponent<PlayerStamina>();
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
+            SafePosition = spawnPosition;
             LockCursor(true);
         }
 
@@ -160,6 +167,7 @@ namespace HouseCreators
             else if (input.sqrMagnitude < 0.01f) State = PlayerState.Stand;
             else State = running ? PlayerState.Running : PlayerState.Walk;
 
+            if (controller.isGrounded) SafePosition = transform.position;
             if (!controller.isGrounded && Time.time >= regrabAt) TryGrabRope();
             UpdateCamera();
             if (transform.position.y < killY) Respawn();
@@ -175,25 +183,33 @@ namespace HouseCreators
             foreach (var hit in hits)
             {
                 var found = hit.GetComponent<ClimbRope>();
-                if (found == null) continue;
+                if (found == null || feet.y + handReach < found.BottomY) continue;   // руками не достать до конца шнурка
                 rope = found;
+                PlayStats.Log($"Схватился за {PlayStats.RopeName(found.name)}");
                 velocity = Vector3.zero;
                 return;
             }
         }
 
         // Висим на шнурке: тянемся к его оси, W/S — вверх/вниз. Подъём тратит выносливость быстро,
-        // просто вис и спуск — медленно. Без сил — съезжаем (пока съезжаем, силы копятся).
+        // просто вис и спуск — медленно. Без сил — съезжаем до низа. Пока на шнурке, силы не восстанавливаются.
         // Наверху шагаем на полку, внизу (коснулись опоры) — отпускаем.
         void Climb(Vector2 input)
         {
             bool tired = stamina != null && stamina.Exhausted;
             float v = tired ? -slideSpeed : input.y * climbSpeed;
-            if (stamina != null && !tired) stamina.Drain((v > 0f ? climbDrain : hangDrain) * Time.deltaTime);
+            // Drain(0) при сползании не тратит запас, но отмечает нагрузку — регенерация не начинается
+            if (stamina != null) stamina.Drain(tired ? 0f : (v > 0f ? climbDrain : hangDrain) * Time.deltaTime);
 
-            Vector3 toAxis = rope.transform.position - transform.position;
-            toAxis.y = 0f;
-            var flags = controller.Move(Vector3.ClampMagnitude(toAxis, 6f * Time.deltaTime) + Vector3.up * v * Time.deltaTime);
+            // Точка виса — перед шнурком, с противоположной от полки стороны
+            Vector3 exit = rope.exitDirection;
+            exit.y = 0f;
+            exit.Normalize();
+            Vector3 toAnchor = rope.transform.position - exit * hangOffset - transform.position;
+            toAnchor.y = 0f;
+            float yBefore = transform.position.y;
+            var flags = controller.Move(Vector3.ClampMagnitude(toAnchor, 6f * Time.deltaTime) + Vector3.up * v * Time.deltaTime);
+            ClimbedTotal += Mathf.Abs(transform.position.y - yBefore);
             IsMoving = false;
             State = PlayerState.Climbing;
 
@@ -206,11 +222,18 @@ namespace HouseCreators
             }
             else if (transform.position.y >= rope.topY + 0.05f)
             {
-                controller.Move(rope.exitDirection.normalized * rope.exitDistance);
+                PlayStats.Log($"Долез до верха: {PlayStats.RopeName(rope.name)}");
+                controller.Move(exit * (rope.exitDistance + hangOffset));
                 ReleaseRope();
             }
             else if (v < 0f && (flags & CollisionFlags.Below) != 0)
                 ReleaseRope();
+            else if (transform.position.y + handReach < rope.BottomY)
+            {
+                // Шнурок кончился, а под ногами пусто — падаем с той скоростью, с какой сползали
+                velocity = Vector3.up * Mathf.Min(v, 0f);
+                ReleaseRope();
+            }
 
             UpdateCamera();
         }
@@ -245,6 +268,7 @@ namespace HouseCreators
         {
             if (Flying == on || movementLocked || IsRiding) return;
             Flying = on;
+            PlayStats.Log(on ? "Включил полёт сквозь стены (чит F3)" : "Выключил полёт (чит F3)");
             rope = null;
             controller.enabled = !on;
             velocity = Vector3.zero;
@@ -291,8 +315,24 @@ namespace HouseCreators
             return controller.height < standHeight - 0.05f;
         }
 
-        public void Respawn()
+        // Загрузка сохранения: ставим игрока на сохранённое место и направление взгляда
+        public void RestorePose(Vector3 position, float yaw, float lookPitch)
         {
+            controller.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            pitch = lookPitch;
+            velocity = Vector3.zero;
+            rope = null;
+            SafePosition = position;
+            controller.enabled = true;
+            UpdateCamera();
+        }
+
+        // reason — почему вернулся на старт: fall, mousetrap, shredder, dark (события для достижений)
+        public void Respawn(string reason = "fall")
+        {
+            GameEvents.Raise("respawn");
+            GameEvents.Raise("respawn_" + reason);
             controller.enabled = false;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             velocity = Vector3.zero;

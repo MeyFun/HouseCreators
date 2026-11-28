@@ -403,7 +403,15 @@ namespace HouseCreators.EditorTools
             gun.dart = dart;
             gun.target = target;
             gun.doorPivot = doorHinge;
-            gun.fallTo = V(c.x - 1f, 0f, TableZ0 - 3f);   // y — уровень пола
+            // Сталкиваем к ближайшему краю стола: скользит по столешнице, пока центр не уйдёт за край на 1.5
+            // (задняя часть уже не над столом), потом падает на пол чуть дальше
+            float[] toEdge = { c.x - TableX0, TableX1 - c.x, c.z - TableZ0, TableZ1 - c.z };
+            Vector3[] outward = { Vector3.left, Vector3.right, Vector3.back, Vector3.forward };
+            int edge = 0;
+            for (int i = 1; i < 4; i++) if (toEdge[i] < toEdge[edge]) edge = i;
+            gun.slideTo = c + outward[edge] * (toEdge[edge] + 1.5f);
+            Vector3 land = c + outward[edge] * (toEdge[edge] + 3f);
+            gun.fallTo = V(land.x, SurfaceY(land.x, land.z, TableTop - 1f), land.z);   // y — уровень пола
             gun.shotClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/ui_click.wav");
             var trig = trigger.AddComponent<GunTrigger>();
             trig.displayName = "Курок";
