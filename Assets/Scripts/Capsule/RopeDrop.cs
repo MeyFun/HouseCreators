@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace HouseCreators
 {
@@ -11,6 +11,21 @@ namespace HouseCreators
         public GameObject rope;       // свисающая верёвка с триггером ClimbRope (до сброса выключена)
 
         public bool Dropped { get; private set; }
+
+        PlayerInteractor player;
+        bool hinted;
+
+        void Start() => player = FindFirstObjectByType<PlayerInteractor>();
+
+        // Игрок впервые оказался на панели рядом с мотком — подсказываем, зачем он
+        void Update()
+        {
+            if (Dropped || hinted || player == null) return;
+            Vector3 d = player.transform.position - transform.position;
+            if (Mathf.Abs(d.y) > 2f || new Vector2(d.x, d.z).magnitude > 9f) return;
+            hinted = true;
+            player.ShowMessage($"Моток верёвки: спусти её вниз [{GameInput.KeyName(GameAction.Interact)}] —\nпотом к пульту можно подниматься прямо с пола", 5f);
+        }
 
         public override string GetAction(PlayerInteractor player) => Dropped ? "" : "Спустить верёвку вниз";
         public override string GetStatus(PlayerInteractor player) => "Верёвка спущена до пола";

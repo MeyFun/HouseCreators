@@ -441,24 +441,32 @@ namespace HouseCreators.EditorTools
             Battery(p, "Battery", V(74, 34 + BatteryRadius, 24.6f), V(0, 0, 90));
         }
 
-        // Моток верёвки на западном краю панели 34. Сброшенная верёвка висит перед передним краем панели
-        // (z 18) до пола: игрок висит с юга и наверху шагает на панель (+Z)
+        // Моток верёвки на панели 34 — прямо перед местом, куда игрок спрыгивает с уступа индикаторов (x 68),
+        // между отсеком механизма (x до 66.7) и большой кнопкой (x от 70).
+        // Сброшенная верёвка висит перед передним краем панели (z 18) до пола: игрок висит с юга
+        // и наверху шагает на панель (+Z)
+        // Верёвка — у стенки отсека (x 67.4), моток — рядом, ближе к кнопке: вылезая наверх, игрок встаёт
+        // на панель между ними и не упирается в моток
+        const float PultRopeX = 67.4f, CoilX = 69f, CoilZ = 20.2f;
+
         static void PultRope(Transform p)
         {
-            // Моток: три витка разного радиуса, верхний — интерактивный
-            Cyl(p, "PultRope_Coil_Base", V(62.2f, 34, 19.6f), 1.1f, 0.35f, "Jute");
-            var coil = Cyl(p, "PultRope_Coil", V(62.2f, 34.35f, 19.6f), 0.85f, 0.4f, "Jute");
-            p.Find("PultRope_Coil_Base").SetParent(coil.transform, true);
+            // Моток из трёх витков, крупный — его видно сразу; RopeDrop на верхнем
+            var coil = Cyl(p, "PultRope_Coil", V(CoilX, 34.9f, CoilZ), 0.6f, 0.45f, "Jute");
+            // Нижние витки — дети верхнего (прячутся вместе с ним); у Cyl масштаб — размер, поэтому
+            // создаём рядом и переносим с сохранением мировых размеров
+            Cyl(p, "Coil_Middle", V(CoilX, 34.45f, CoilZ), 0.75f, 0.45f, "Jute").transform.SetParent(coil.transform, true);
+            Cyl(p, "Coil_Base", V(CoilX, 34f, CoilZ), 0.9f, 0.45f, "Jute").transform.SetParent(coil.transform, true);
             var drop = coil.AddComponent<RopeDrop>();
             drop.displayName = "Моток верёвки";
             drop.coil = coil;
             var hanging = Group(p, "PultRope_Hanging");
-            Rope(hanging, "PultRope", V(62.2f, 1.2f, 17.4f), V(62.2f, 34.3f, 17.4f), "Jute", 34f, V(0, 0, 1), 2.2f, V(2.4f, 0f, 2.4f));
+            Rope(hanging, "PultRope", V(PultRopeX, 1.2f, 17.4f), V(PultRopeX, 34.3f, 17.4f), "Jute", 34f, V(0, 0, 1), 2.2f, V(2.4f, 0f, 2.4f));
             var line = hanging.Find("PultRope");
             line.localScale = Vector3.Scale(line.localScale, V(1.8f, 1f, 1.8f));   // толще шнурков — заметна издалека
             // Узлы через каждые 2.5: видно, что по такой верёвке лезть легко
             for (float y = 2.5f; y < 33.5f; y += 2.5f)
-                Object.DestroyImmediate(Sphere(hanging, "Knot", V(62.2f, y, 17.4f), 0.42f, "Jute").GetComponent<Collider>());
+                Object.DestroyImmediate(Sphere(hanging, "Knot", V(PultRopeX, y, 17.4f), 0.42f, "Jute").GetComponent<Collider>());
             hanging.GetComponentInChildren<ClimbRope>().staminaFactor = 0f;
             hanging.gameObject.SetActive(false);
             drop.rope = hanging.gameObject;
@@ -932,11 +940,11 @@ namespace HouseCreators.EditorTools
             {
                 new Node("Дверь капсулы", 39, 1.5f, 33),
                 new Node("Пол", 46, 0, 24),
-                new Node("Под верёвкой у пульта", 62.2f, 0, 16.6f),
+                new Node("Под верёвкой у пульта", PultRopeX, 0, 16.6f),
             }, "К верёвке у пульта");
             branch &= RunBot(new[]
             {
-                new Node("Вылез по верёвке на панель", 62.2f, 34f, 19.8f),
+                new Node("Вылез по верёвке на панель", PultRopeX, 34f, 19.6f),
                 new Node("К кнопке", 70, 34f, 21.5f),
             }, "С верёвки к кнопке");
             bool corridor = true;
