@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace HouseCreators
 {
@@ -30,6 +30,9 @@ namespace HouseCreators
             paper.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.4f) * (0.15f + 0.5f * pulse));
             if (glow != null) glow.intensity = baseIntensity * (0.5f + 0.5f * pulse);
 
+            if (CinematicDirector.Playing) return;   // во вступлении и финале подсказки не показываем
+            var machine = FindFirstObjectByType<CapsuleMachine>();
+            if (machine != null && machine.IsBusy) return;   // капсула уже запущена — игра подходит к финалу
             if (player == null || Time.timeSinceLevelLoad < nextHint) return;
             nextHint = Time.timeSinceLevelLoad + hintInterval;
             player.ShowMessage("Сначала подними листок с задачами у капсулы —\nна нём написано, что делать", 4f);

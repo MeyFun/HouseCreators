@@ -25,6 +25,8 @@ namespace HouseCreators
         float boostUntil = -1f;
         CanvasGroup group;
         Image fill;
+        Image frame;
+        Sprite normalFill, goldFill;
         float visibleUntil;
 
         void Awake()
@@ -77,11 +79,21 @@ namespace HouseCreators
             group.alpha = Mathf.MoveTowards(group.alpha, target, Time.unscaledDeltaTime * 3f);
 
             fill.fillAmount = Ratio;
-            // Без сил полоса пульсирует — бег недоступен
-            // Под жвачкой полоса золотая и мерцает, без сил — пульсирует
-            if (Boosted) fill.color = Color.Lerp(new Color(1f, 0.85f, 0.2f), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
-            else fill.color = Exhausted ? new Color(1f, 1f, 1f, 0.55f + 0.45f * Mathf.Sin(Time.time * 10f)) : Color.white;
-            if (Boosted) visibleUntil = Mathf.Max(visibleUntil, Time.time + 0.5f);
+            // Под жвачкой полоса целиком золотая (свой золотой градиент) и слегка мерцает;
+            // без сил обычная полоса пульсирует — бег недоступен
+            if (Boosted)
+            {
+                fill.sprite = goldFill;
+                fill.color = Color.Lerp(Color.white, new Color(1f, 0.95f, 0.75f), 0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
+                frame.color = new Color(1f, 0.86f, 0.38f, 0.95f);
+                visibleUntil = Mathf.Max(visibleUntil, Time.time + 0.5f);
+            }
+            else
+            {
+                fill.sprite = normalFill;
+                fill.color = Exhausted ? new Color(1f, 1f, 1f, 0.55f + 0.45f * Mathf.Sin(Time.time * 10f)) : Color.white;
+                frame.color = new Color(1f, 1f, 1f, 0.85f);
+            }
         }
 
         void BuildUI()
@@ -96,7 +108,7 @@ namespace HouseCreators
             group.alpha = 0f;
             group.blocksRaycasts = false;
 
-            var frame = NewImage(canvasGo.transform, "Frame", null, new Color(1f, 1f, 1f, 0.85f));
+            frame = NewImage(canvasGo.transform, "Frame", null, new Color(1f, 1f, 1f, 0.85f));
             var rt = frame.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.1f);
             rt.sizeDelta = new Vector2(424, 22);
@@ -104,7 +116,9 @@ namespace HouseCreators
             var back = NewImage(frame.transform, "Back", null, new Color(0.05f, 0.07f, 0.09f, 0.85f));
             Inset(back.rectTransform, 2f);
 
-            fill = NewImage(frame.transform, "Fill", GradientSprite(), Color.white);
+            normalFill = GradientSprite();
+            goldFill = GoldGradientSprite();
+            fill = NewImage(frame.transform, "Fill", normalFill, Color.white);
             Inset(fill.rectTransform, 3f);
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
@@ -140,6 +154,22 @@ namespace HouseCreators
             {
                 float t = x / (width - 1f);
                 tex.SetPixel(x, 0, t < 0.5f ? Color.Lerp(red, yellow, t * 2f) : Color.Lerp(yellow, green, (t - 0.5f) * 2f));
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, width, 1), new Vector2(0.5f, 0.5f));
+        }
+
+        // Золотая полоса на время жвачки: от тёплого оранжево-золотого к светлому золоту
+        static Sprite GoldGradientSprite()
+        {
+            const int width = 256;
+            var tex = new Texture2D(width, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var deep = new Color(0.95f, 0.65f, 0.1f);
+            var light = new Color(1f, 0.95f, 0.5f);
+            for (int x = 0; x < width; x++)
+            {
+                float t = x / (width - 1f);
+                tex.SetPixel(x, 0, Color.Lerp(deep, light, t));
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, width, 1), new Vector2(0.5f, 0.5f));

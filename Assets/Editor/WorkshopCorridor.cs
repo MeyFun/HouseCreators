@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace HouseCreators.EditorTools
@@ -245,7 +245,7 @@ namespace HouseCreators.EditorTools
             float top = H + 1, bottom = -StairDrop - 5;
             Box(p, "Wall_S", V(CorX1 + T, bottom, StemZ0 - T), V(StairX1 + T, top, StemZ0), "Wall");
             Box(p, "Wall_N", V(CorX1 + T, bottom, StemZ1), V(StairX1 + T, top, StemZ1 + T), "Wall");
-            Box(p, "Wall_E", V(StairX1, bottom, StemZ0 - T), V(StairX1 + T, top, StemZ1 + T), "Wall");
+            // Восточная стена пролёта с дверным проёмом в DLC-комнату строится в DlcEntrance() (WorkshopDlc.cs)
             Box(p, "Ceiling", V(CorX1 + T, H, StemZ0), V(StairX1, top, StemZ1), "Ceiling");
             Box(p, "Baseboard_S", V(CorX1 + T, 0, StemZ0), V(LandingX1, 3, StemZ0 + 0.5f), "Trim");
             Box(p, "Baseboard_N", V(CorX1 + T, 0, StemZ1 - 0.5f), V(LandingX1, 3, StemZ1), "Trim");
@@ -271,6 +271,8 @@ namespace HouseCreators.EditorTools
             var lockInfo = panel.AddComponent<LockedPassage>();
             lockInfo.displayName = "Детские ворота";
             lockInfo.status = "Лестница вниз закрыта. Гостиная и кухня — в DLC";
+            dlcBabyGate = p.gameObject;
+            dlcGateSign = lockInfo;
 
             var frame = Group(p, "Frame");
             Box(frame, "Post_S", V(x0 - 0.3f, 0, StemZ0), V(x1 + 0.3f, h + 1, StemZ0 + 1.2f), "GateWhite");

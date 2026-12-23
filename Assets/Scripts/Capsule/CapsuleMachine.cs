@@ -96,7 +96,25 @@ namespace HouseCreators
             }
             player.transform.position = standPoint;
 
-            // Рост с мерцанием излучателя
+            void Finish()
+            {
+                State = CapsuleState.Finished;
+                ApplyLights();
+                GameEvents.Raise("game_finished");
+                PlayStats.Finish("Вырос до нормального роста — игра пройдена",
+                    $"Итог: время на уровне {PlayStats.ClockFromLevelStart()}, возвратов на старт {GameEvents.Count(RespawnEvent)}, " +
+                    $"предметов подобрано {(interactor != null && interactor.Inventory != null ? interactor.Inventory.CollectedTotal : 0)}");
+            }
+
+            // Финальная сцена: камера отлетает, учёный вырастает в капсуле, затем главное меню
+            var director = FindFirstObjectByType<CinematicDirector>();
+            if (director != null)
+            {
+                yield return director.GrowSequence(player, interactor, Finish);
+                yield break;
+            }
+
+            // Запасной вариант без режиссёра (например, в тестовой сцене): рост от первого лица с мерцанием излучателя
             Vector3 startScale = player.transform.localScale;
             for (float t = 0f; t < 1f; t += Time.deltaTime / growDuration)
             {
@@ -106,14 +124,31 @@ namespace HouseCreators
             }
             player.transform.localScale = startScale * targetScale;
 
-            State = CapsuleState.Finished;
-            ApplyLights();
-            GameEvents.Raise("game_finished");
-            PlayStats.Finish("Вырос до нормального роста — игра пройдена",
-                $"Итог: время на уровне {PlayStats.ClockFromLevelStart()}, возвратов на старт {GameEvents.Count(RespawnEvent)}, " +
-                $"предметов подобрано {(interactor != null && interactor.Inventory != null ? interactor.Inventory.CollectedTotal : 0)}");
+            Finish();
             if (interactor != null)
                 interactor.ShowMessage("Вы снова нормального роста!\nЧтобы начать заново, нажмите Esc и выйдите в меню", float.PositiveInfinity);
+        }
+
+        // Вспышка излучателя во вступлении: учёный у пульта «запускает» уменьшение
+        public void PlayShrinkPulse()
+        {
+            if (IsBusy) return;
+            State = CapsuleState.Shrink;
+            ApplyLights();
+            StartCoroutine(ShrinkPulse());
+        }
+
+        IEnumerator ShrinkPulse()
+        {
+            const float duration = 1.4f;
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float k = Mathf.Sin(Mathf.Clamp01(t / duration) * Mathf.PI);
+                SetGlow(emitterGlow, shrinkColor, glowIntensity * (1f + 2.5f * k));
+                SetGlow(platformGlow, shrinkColor, glowIntensity * (1f + 1.5f * k));
+                yield return null;
+            }
+            ApplyLights();
         }
 
         // Платформа: голубая в режиме уменьшения, красная в режиме увеличения. Излучатель ярко горит при питании.

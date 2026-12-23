@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace HouseCreators
@@ -39,8 +39,18 @@ namespace HouseCreators
                 float rub = BalanceConfig.Get(item.priceKey, item.defaultPrice);
                 bool owned = Owned(item.id), soon = ComingSoon(item.id);
                 item.price.text = $"{rub:0} ₽";
-                item.buyLabel.text = soon ? "СКОРО" : owned ? "КУПЛЕНО" : "КУПИТЬ";
-                item.buy.interactable = !owned && !soon;
+                if (item.id == DlcManager.KitchenId)
+                {
+                    // DLC: если куплен, но папки DLC_Kitchen нет — кнопка предлагает повторить установку
+                    bool content = DlcManager.HasContent;
+                    item.buyLabel.text = owned ? (content ? "КУПЛЕНО" : "УСТАНОВИТЬ") : "КУПИТЬ";
+                    item.buy.interactable = !owned || !content;
+                }
+                else
+                {
+                    item.buyLabel.text = soon ? "СКОРО" : owned ? "КУПЛЕНО" : "КУПИТЬ";
+                    item.buy.interactable = !owned && !soon;
+                }
             }
         }
 
@@ -53,13 +63,23 @@ namespace HouseCreators
             PlayStats.Log($"Купил в магазине «{ItemTitle(item.id)}» (заглушка, без оплаты)");
             string extra = "";
             if (item.id == "ost") extra = Soundtrack.Install() ? "\nМузыка и звуки — в папке SoundTracks рядом с игрой" : "\nНе удалось создать папку SoundTracks";
+            if (item.id == DlcManager.KitchenId)
+            {
+                DlcManager.Invalidate();
+                bool installed = DlcManager.InstallFromStreaming();   // копирует StreamingAssets/DLC_Kitchen в корень игры
+                DlcConnector.RefreshAll();
+                RefreshContinue();
+                extra = installed
+                    ? "\nDLC установлен: папка DLC_Kitchen рядом с игрой. Лестница вниз открыта."
+                    : "\nПапка DLC_Kitchen не найдена: положите её рядом с игрой (или в StreamingAssets/DLC_Kitchen).";
+            }
             if (note != null)
                 note.text = $"Куплено (заглушка, списано 0 ₽ вместо {BalanceConfig.Get(item.priceKey, item.defaultPrice):0} ₽){extra}";
             Refresh();
         }
 
-        // DLC ещё не сделано: кнопка покупки неактивна
-        static bool ComingSoon(string id) => id == "dlc_kitchen";
+        // Заглушка «скоро» для будущих товаров; DLC «Кухня» уже продаётся
+        static bool ComingSoon(string id) => false;
 
         static string ItemTitle(string id) => id switch
         {
@@ -76,9 +96,22 @@ namespace HouseCreators
             foreach (var item in items) PlayerPrefs.DeleteKey("shop_" + item.id);
             PlayerPrefs.Save();
             Soundtrack.Remove();   // листок и неон возвращаются сами: покупки проверяются при загрузке уровня
+            DlcManager.Invalidate();   // папка DLC_Kitchen не удаляется, но лестница снова закрывается
+            DlcConnector.RefreshAll();
+            // Если мир был сохранён с DLC, «Продолжить» блокируется: игрок в гостиной за калиткой
+            bool blocked = SaveSystem.HasSave && SaveSystem.SaveRequiresDlc && !DlcManager.IsActive;
+            RefreshContinue();
             PlayStats.Log("Сбросил покупки в магазине");
-            if (note != null) note.text = "Покупки сброшены";
+            if (note != null) note.text = blocked
+                ? "Покупки сброшены — лестница в DLC снова закрыта.\nСохранение с DLC нельзя продолжить, пока DLC не куплен снова"
+                : "Покупки сброшены — лестница в DLC снова закрыта";
             Refresh();
+        }
+
+        static void RefreshContinue()
+        {
+            var menu = FindFirstObjectByType<MenuController>();
+            if (menu != null) menu.RefreshContinueButton();
         }
     }
 }

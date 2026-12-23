@@ -75,6 +75,13 @@ namespace HouseCreators
             messageUntil = Time.time + seconds;
         }
 
+        // Убрать сообщение и плашку (например, перед началом кинематографической вставки)
+        public void ClearMessage()
+        {
+            messageUntil = 0f;
+            if (panel != null) panel.SetActive(false);
+        }
+
         Interactable lastSeen;
 
         Interactable FindTarget()

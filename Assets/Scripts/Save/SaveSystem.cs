@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,6 +16,25 @@ namespace HouseCreators
 
         public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
         public static bool HasSave => File.Exists(FilePath);
+
+        // Сохранение было сделано в мире с загруженным DLC: тогда при сбросе DLC «Продолжить» нельзя,
+        // пока DLC снова не куплен — иначе игрок окажется за калиткой, которая должна быть преградой.
+        public static bool SaveRequiresDlc
+        {
+            get
+            {
+                if (!HasSave) return false;
+                try
+                {
+                    var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
+                    return data != null && data.dlcActive;
+                }
+                catch { return false; }
+            }
+        }
+
+        public static bool CanContinue => HasSave && (!SaveRequiresDlc || DlcManager.IsActive);
+
         public static bool LoadOnStart;          // ставит меню перед загрузкой сцены
         public static float LoadedRunTime;       // время прохождения до загрузки (достижение «Спринтер»)
 
@@ -85,6 +104,7 @@ namespace HouseCreators
         public void Save()
         {
             if (finished || machine != null && machine.IsBusy) return;   // капсула уже запущена — сохранять нечего
+            if (CinematicDirector.Playing) return;                        // во вступлении и финале не сохраняем
             if (CraftingMenu.IsOpen) FindFirstObjectByType<CraftingMenu>().Close();   // детали с верстака — обратно в инвентарь
 
             var data = new SaveData
@@ -95,6 +115,7 @@ namespace HouseCreators
                 playerPitch = player.Pitch,
                 collectedTotal = inventory.CollectedTotal,
                 everHad = inventory.EverHadIds.ToArray(),
+                dlcActive = DlcManager.IsActive,
             };
 
             var inInventory = new HashSet<Pickup>();
@@ -169,6 +190,11 @@ namespace HouseCreators
             SaveData data;
             try { data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath)); }
             catch (System.Exception e) { Debug.LogWarning("[Save] Не удалось прочитать сохранение: " + e.Message); return; }
+            if (data.dlcActive && !DlcManager.IsActive)
+            {
+                Debug.LogWarning("[Save] Сохранение создано с DLC, но DLC сейчас недоступен — загрузка отменена");
+                return;
+            }
 
             LoadedRunTime = data.runTime;
             GameEvents.Restore(data.events, data.eventCounts);

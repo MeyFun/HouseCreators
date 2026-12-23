@@ -1,0 +1,6 @@
+{
+    "id": "dlc_kitchen",
+    "title": "Кухня",
+    "bundle": "dlc_kitchen.unity3d",
+    "prefab": "Kitchen"
+}

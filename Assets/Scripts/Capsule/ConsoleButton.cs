@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 
 namespace HouseCreators
@@ -58,6 +58,12 @@ namespace HouseCreators
         {
             machine.ToggleGrowMode();
             PlayStats.Log(machine.IsGrowMode ? "Переключил капсулу в режим увеличения" : "Переключил капсулу в режим уменьшения");
+            PressVisual();
+        }
+
+        // Только анимация нажатия (для вступления: учёный нажимает кнопку, режим не переключаем)
+        public void PressVisual()
+        {
             if (!pressing) StartCoroutine(Press());
         }
 

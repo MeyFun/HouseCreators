@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEditor;
@@ -176,12 +176,14 @@ namespace HouseCreators.EditorTools
             Bookcase(Group(room, "Route_4_Bookcase"));
             DoorAndWardrobe(Group(room, "Route_5_Door_Wardrobe"));
             Corridor(Group(room, "Corridor"));
+            DlcEntrance(Group(room, "DLC"));   // нижняя комната, дверь и переходник DLC
             CraftingPuzzles(Group(room, "Crafting"));
             Lighting(Group(room, "Lights"));
             LevelZonesObject(room);   // зоны с листа «Уровень» ЛР4 — для отладочной панели и журнала плейтеста
 
             BuildPlayer(Route[0].pos + Vector3.up * 0.05f, 135f);
             WorkshopNaming.Apply();
+            Cinematic(room);   // модель учёного, кинокамера и режиссёр вступления/финала
             AddPauseMenu();   // после переименования: имена внутри префаба меню не трогаем
             BakeItemIcons();
             AssignSaveIds();
@@ -1420,7 +1422,9 @@ namespace HouseCreators.EditorTools
             if (cameraData == null) cameraData = cam.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;   // яркость из настроек — через постобработку
             player.AddComponent<PlayerStamina>();
-            player.AddComponent<TinyPlayerController>().cameraPivot = pivot;
+            var playerController = player.AddComponent<TinyPlayerController>();
+            playerController.cameraPivot = pivot;
+            playerController.killY = -130f;   // нижний этаж DLC на -71 — порог падения должен быть ниже
             player.AddComponent<AchievementTracker>();
             player.AddComponent<SaveSystem>();   // сохранение прохождения: выход в меню, закрытие игры, раз в 30 с
             player.AddComponent<BalanceLoader>();   // числа из таблицы ЛР4 (StreamingAssets/balance.csv)

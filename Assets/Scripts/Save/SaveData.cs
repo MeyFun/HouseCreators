@@ -52,6 +52,9 @@ namespace HouseCreators
         public bool journalUnlocked;
         public string[] events;
         public int[] eventCounts;
+
+        [Header("DLC")]
+        public bool dlcActive;                // мир сохранён с загруженным DLC (гостиная/кухня уже сгенерированы)
     }
 
     [Serializable]

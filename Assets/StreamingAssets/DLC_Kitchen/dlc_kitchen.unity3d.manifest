@@ -1,0 +1,63 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.3.6f1
+CRC: 3407440809
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: b3c79a46c168175061691a18e1a1f67c
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 32cccf740941e6cd84bcab9e4e1d5b57
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: ef19a9c73d72d928d8aa8801d3eaf5eb
+HashAppended: 0
+ClassTypes:
+- Class: 1
+  Script: {instanceID: 0}
+- Class: 4
+  Script: {instanceID: 0}
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 23
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 33
+  Script: {instanceID: 0}
+- Class: 43
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 65
+  Script: {instanceID: 0}
+- Class: 108
+  Script: {instanceID: 0}
+- Class: 114
+  Script: {fileID: 11500000, guid: 2b83e0282b7b0a845b7cdcb29d90a752, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1c8860af9ff6a8743b496d7c9ed6f737, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 5a5078f18d45f5842b869e3b41250c52, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: fae47b20fd3a2234084db668481e6d39, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 608a67efe4ce9d14dad002584df9e2c8, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: c6486108e6f16c74ab9e612b18a67112, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 0214c863a11e27a4ca112d12d5a36ad6, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: c87255eddf56e5f448a7197e5d314147, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: a3d2319b7064f16439c412d50c5a7d8a, type: 3}
+- Class: 115
+  Script: {instanceID: 0}
+- Class: 135
+  Script: {instanceID: 0}
+- Class: 136
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/DlcKitchen/Kitchen.prefab
+Dependencies: []

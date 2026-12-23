@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace HouseCreators
@@ -32,7 +32,7 @@ namespace HouseCreators
         public float crouchEyeHeight = 0.85f;
 
         [Header("Respawn")]
-        public float killY = -20f;
+        public float killY = -130f;   // нижний этаж DLC на -71, поэтому порог падения много ниже
 
         // Включается капсулой на время увеличения: ходить нельзя, осматриваться мышью можно
         [HideInInspector] public bool movementLocked;

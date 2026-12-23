@@ -30,7 +30,7 @@ namespace HouseCreators
         {
             GamePause.Reset();
             Show(null);
-            if (continueButton != null) continueButton.interactable = SaveSystem.HasSave;
+            RefreshContinueButton();
             if (mode == MenuMode.MainMenu)
             {
                 Show(mainScreen);
@@ -41,6 +41,7 @@ namespace HouseCreators
 
         void Update()
         {
+            if (CinematicDirector.Playing) return;     // во время вступления и финала пауза не открывается
             if (ControlsMenu.ConsumesEscape) return;   // Esc отменил переназначение клавиши — это не «Назад»
 
             if (mode == MenuMode.InGame && GameInput.Pressed(GameAction.Pause) && CraftingMenu.IsOpen)
@@ -94,15 +95,27 @@ namespace HouseCreators
             PlayStats.Log("Нажал «Новая игра»");
             SaveSystem.Delete();
             SaveSystem.LoadOnStart = false;
+            CinematicDirector.PlayIntroOnStart = true;   // новая игра начинается со вступления
             GamePause.Reset();
             SceneManager.LoadScene(gameScene);
         }
 
+        // «Продолжить» доступна, только если сохранение есть и его можно загрузить при текущем DLC
+        public void RefreshContinueButton()
+        {
+            if (continueButton != null) continueButton.interactable = SaveSystem.CanContinue;
+        }
+
         public void Continue()
         {
-            if (!SaveSystem.HasSave) return;
+            if (!SaveSystem.CanContinue)
+            {
+                RefreshContinueButton();
+                return;
+            }
             PlayStats.Log("Нажал «Продолжить»");
             SaveSystem.LoadOnStart = true;
+            CinematicDirector.PlayIntroOnStart = false;
             GamePause.Reset();
             SceneManager.LoadScene(gameScene);
         }
